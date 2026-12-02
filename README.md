@@ -1,0 +1,107 @@
+# Slide Check
+
+Find the slides your students cannot read, before the lecture.
+
+Slide Check is a web page that takes a lecture slide deck saved as PDF and lists, slide by slide, the reading barriers it puts up: text too small to read when projected or on a phone, low contrast, pictures with no text alternative, a reading order that scrambles for a screen reader, and slides whose words exist only as a picture.
+Every finding shows the slide, a numbered box where the problem is, and the measured value.
+It also builds a plain text version of the deck, one heading per slide, that a screen reader handles well and that can be saved and read offline.
+
+The PDF never leaves the browser tab: there is no server, no upload, no account and no analytics.
+After the first visit the page works with no network at all.
+
+- Live site: https://bananatruck.github.io/slide-check/ (published by the Pages workflow in this repository)
+- Two made-up sample decks are built in, so it can be tried without a file of your own.
+
+![Slide 1 of the sample deck with problems: a numbered box around a light grey title measured at 2.07:1, and a 12 pt footer](docs/slide-1-findings.png)
+
+## Who it is for
+
+- A teacher or teaching assistant checking a deck before class, so that a student with low vision is not the one who finds the problem.
+- A student who has been handed a PDF deck and needs a version a screen reader can read, today, on their own device.
+
+## What it measures
+
+| Check | Measured from | Rule |
+|---|---|---|
+| Text too small | The size of every text line in the PDF's text layer, scaled to a standard 7.5 inch tall slide | Below the minimum in Settings (default 18 pt, a common rule of thumb for projected slides) |
+| Low contrast | The slide rendered in the browser; the text colour and the background colour behind each line are read from the pixels | WCAG 2 contrast ratio: at least 4.5:1, or 3:1 for large text (18 pt, or 14 pt bold) |
+| Image with no text alternative | Every image drawn on the slide (the PDF operator list), checked against the PDF's structure tags | Needs `/Alt` text on its tag, or an Artifact mark that says it is decoration |
+| Reading order out of place | The order a screen reader gets (the tag order, or the order text is written in the file when there are no tags) against where each line sits | A line read after a line below it in the same column |
+| Text only in a picture | Slides with pictures and no text layer at all | Any such slide |
+
+The whole file is also checked for tags, a document language and a title.
+
+Where a finding has a value that is estimated rather than read exactly from the file (contrast), it carries an "Estimate" label and says why.
+
+## What a PDF cannot tell, and what this tool does not do
+
+- **Decoration.** Whether an untagged picture is decoration is something only its author knows. A tagged PDF can say so with an Artifact mark, and only then is it trusted.
+- **Quality of alt text.** Alt text that exists is shown in full for a person to judge. It is not graded.
+- **Words inside pictures.** There is no text recognition. A slide with no text layer and a picture is flagged; a picture of words on a slide that also has real text is not.
+- **Contrast is an estimate.** It is measured on pixels rendered in the browser. Anti-aliasing, very thin fonts, gradients and photos all move the number. When no single colour covers half of a line's box, the finding says the background is busy and that the ratio is against its most common colour. Text hidden under another object, or invisible text (as in scanned slides with a hidden text layer), is measured against whatever is drawn on top, and lines where no text colour stands out are counted as not measured rather than passed.
+- **Projected size depends on the room.** The size check uses one stated rule that the user can change.
+- **Reading order.** The rule catches a line read after a line below it in the same column, such as a title read last. It does not judge the order of separate columns or of text boxes that sit side by side.
+- **Repaired order in the text version.** The text version keeps the file's order except that a line above another line in the same column comes first. Slides where this changed the order are marked in the text version.
+- It reports problems; it does not fix the PDF. Fixes belong in the original slides, then a fresh export.
+- It reads PDF only. Export PowerPoint, Keynote or Google Slides decks to PDF first, with the option for accessibility tags turned on where there is one.
+
+## Run it
+
+Needs Node 22 and pnpm 10.
+
+```sh
+pnpm install
+pnpm dev          # development server at http://localhost:5173/slide-check/
+pnpm test         # unit and extraction tests (Vitest)
+pnpm lint         # ESLint with type information
+pnpm typecheck
+pnpm build        # static site in dist/, for a server at /slide-check/
+pnpm e2e          # browser test of dist/ in headless Chromium
+```
+
+The browser test needs a Chromium: set `CHROMIUM_PATH` to one, or run `pnpm exec playwright-core install chromium` first.
+It checks the planted findings from real rendered pixels, keyboard-only use, axe-core in light and dark colour schemes, the 390 pixel layout, the text version download, that no request goes to another origin, and that the page works offline after the first load.
+
+`pnpm samples` rewrites the two sample decks in `public/samples/` from `scripts/lib/decks.ts`; a test fails if the committed files differ from what the generator writes.
+`scripts/make-chromium-fixture.ts` writes `tests/fixtures/chromium-slides.pdf`, a tagged PDF printed by Chromium from made-up HTML slides, so the extractor is also tested against a real PDF producer with embedded subset fonts.
+`scripts/demo/capture.ts` records the screenshots and the captioned demo video from the production build.
+
+## How it works
+
+1. `src/extract.ts` reads each page with pdf.js: the text layer (with marked content ids), the structure tree, and the operator list. It groups text into lines with their box, size, weight and the position a screen reader reads them in, and lists every image with the transform it is drawn under and the tag around it.
+2. `src/render.ts` renders the page to a canvas at about 2000 pixels on its long side. For each line, `src/contrast.ts` groups the pixels in its box by colour; the most common colour is the background, and among the other common colours the one with the highest contrast to it is the text colour, which is the solid core of the glyphs rather than their blended edges. The ratio is the WCAG 2 formula.
+3. `src/checks.ts` turns those measurements into findings, each with its measured value, and `src/deck.ts` adds the file-level ones.
+4. `src/companion.ts` builds the text version as HTML (headings, paragraphs, lists, pictures with their alt text) and as plain text, escaping everything taken from the PDF.
+5. `scripts/vite-offline.ts` serves pdf.js's fonts, colour profile, CMaps and WebAssembly decoders from the site itself, and writes a service worker that saves the app and both samples for offline use. CMaps, which only some fonts need, are saved the first time they are used.
+
+Standard PDF fonts are rendered from the fonts shipped with pdf.js rather than system fonts, so the pixels measured are the same on every machine.
+
+The page follows what it checks: native controls with labels, a skip link, visible focus, a polite status line for progress, focus moved to the results when they are ready, light and dark colour schemes with high contrast, and a single-column layout at phone width.
+It has been checked with axe-core and keyboard-only use in headless Chromium. It has not been tried with a real screen reader yet.
+
+## Status
+
+Working prototype, built in one session.
+Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 58 tests in 6 files and `pnpm e2e` runs 15 browser checks, all passing.
+Not yet tried on real lecture decks exported from PowerPoint, Keynote or Google Slides; the samples are synthetic and the third test file is printed by Chromium.
+
+## Third-party software and licences
+
+Shipped in the site:
+
+| Part | Licence |
+|---|---|
+| [pdf.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist` 6.5.438) | Apache-2.0 |
+| Liberation Sans fonts, shipped with pdf.js | Liberation font licence (GPLv2 with font exception), `pdfjs/standard_fonts/LICENSE_LIBERATION` |
+| Foxit fonts from PDFium, shipped with pdf.js | BSD-3-Clause style, `pdfjs/standard_fonts/LICENSE_FOXIT` |
+| Adobe CMaps, shipped with pdf.js | BSD-3-Clause style, `pdfjs/cmaps/LICENSE` |
+| CMYK colour profile, shipped with pdf.js | CC0-1.0, `pdfjs/iccs/LICENSE` |
+| OpenJPEG, JBIG2 and qcms decoders compiled to WebAssembly, shipped with pdf.js | BSD-2-Clause, BSD-3-Clause style with Apache-2.0, and MIT; licence files in `pdfjs/wasm/` |
+
+The licence files are copied next to the files they cover in the built site.
+
+Used only to build and test: Vite (MIT), Vitest (MIT), TypeScript (Apache-2.0), ESLint and `@eslint/js` (MIT), typescript-eslint (MIT), globals (MIT), `@types/node` (MIT), playwright-core (Apache-2.0), axe-core (MPL-2.0).
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).
