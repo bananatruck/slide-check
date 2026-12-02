@@ -7,13 +7,13 @@ import { extractDeck, extractPage, type SlideFacts } from '../src/extract.ts'
 import { openPdf } from './helpers/node-pdf.ts'
 
 /** A one-page PDF with a 480 by 270 point media box, the given page entries and content stream. */
-function onePage(pageEntries: string, content: string, catalogEntries = '', extraObjects: readonly string[] = []): Uint8Array {
+function onePage(pageEntries: string, content: string, catalogEntries = '', extraObjects: readonly string[] = [], font = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'): Uint8Array {
   const objects = [
     `<< /Type /Catalog /Pages 2 0 R ${catalogEntries} >>`,
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 480 270] ${pageEntries} /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>`,
     `<< /Length ${String(content.length)} >>\nstream\n${content}\nendstream`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    font,
     ...extraObjects,
   ]
   let out = '%PDF-1.6\n'
@@ -61,6 +61,25 @@ describe('text size on pages with unusual settings', () => {
     const byTransform = await facts('', 'q 3 0 0 3 0 0 cm BT /F1 4 Tf 10 60 Td (Scaled by cm) Tj ET Q')
     expect(byTextMatrix.lines.map((l) => [l.text, l.size])).toEqual([['Scaled by Tm', 12]])
     expect(byTransform.lines.map((l) => [l.text, l.size])).toEqual([['Scaled by cm', 12]])
+  })
+})
+
+describe('vertical text', () => {
+  it('boxes a run of vertical text as a column below its starting point, so its size and contrast are read where it is drawn', async () => {
+    // Four glyphs of a vertical Japanese font at 20 pt, starting at x 200, y 240. Each glyph is drawn
+    // centred on the pen and below it, one em per glyph (the PDF default position vector).
+    const japanese = '<< /Type /Font /Subtype /Type0 /BaseFont /HeiseiMin-W3 /Encoding /Identity-V /DescendantFonts [6 0 R] >>'
+    const bytes = onePage('', 'BT /F1 20 Tf 1 0 0 1 200 240 Tm <0030003100320033> Tj ET', '', [
+      '<< /Type /Font /Subtype /CIDFontType0 /BaseFont /HeiseiMin-W3 /CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 2 >> /FontDescriptor 7 0 R /DW 1000 >>',
+      '<< /Type /FontDescriptor /FontName /HeiseiMin-W3 /Flags 4 /FontBBox [0 -141 1000 859] /ItalicAngle 0 /Ascent 859 /Descent -141 /CapHeight 700 /StemV 80 >>',
+    ], japanese)
+    const page = await (async () => {
+      const { doc, close } = await openPdf(bytes)
+      const result = await extractPage(await doc.getPage(1), { ops: OPS, fontNameOf: () => null })
+      await close()
+      return result
+    })()
+    expect(page.lines.map((l) => [l.size, l.box])).toEqual([[20, { x0: 190, y0: 30, x1: 210, y1: 110 }]])
   })
 })
 

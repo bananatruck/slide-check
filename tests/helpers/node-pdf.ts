@@ -17,6 +17,8 @@ export async function openPdf(bytes: Uint8Array): Promise<{ doc: PDFDocumentProx
     data: bytes,
     fontExtraProperties: true,
     standardFontDataUrl: join(root, 'node_modules', 'pdfjs-dist', 'standard_fonts') + '/',
+    cMapUrl: join(root, 'node_modules', 'pdfjs-dist', 'cmaps') + '/',
+    cMapPacked: true,
     verbosity: 0,
   })
   const doc = await task.promise

@@ -37,7 +37,7 @@ The student gets a text version of the deck that reads in order and says where a
 
 What still needs work: it has not been tried on real lecture decks or with real screen readers, only on synthetic decks and with automated checks.
 Contrast is an estimate from rendered pixels.
-It does not read words inside pictures on slides that also have real text, measures vertical text, as in some Japanese slides, in the wrong place, and does not fix the PDF itself: the teacher still changes the slides and exports again.
+It does not read words inside pictures on slides that also have real text, and it does not fix the PDF itself: the teacher still changes the slides and exports again.
 
 The five checks:
 

@@ -157,7 +157,11 @@ function itemBox(item: TextItem, style: TextStyle | undefined, toView: ToView): 
   const ascent = style?.ascent !== undefined && style.ascent > 0 ? style.ascent : 0.8
   const descent = style?.descent !== undefined && style.descent < 0 ? style.descent : -0.2
   const corner = (t: number, h: number): [number, number] => toView(e + dir[0] * t + up[0] * h * size, f + dir[1] * t + up[1] * h * size)
-  const box = boundsOf([corner(0, descent), corner(item.width, descent), corner(0, ascent), corner(item.width, ascent)])
+  // Vertical text advances downwards from the pen by item.height, and each glyph is centred across
+  // the column (the PDF default position vector), so the run is a column of the font's width.
+  const box = style?.vertical === true
+    ? boundsOf([corner(-size / 2, 0), corner(size / 2, 0), corner(-size / 2, -item.height / size), corner(size / 2, -item.height / size)])
+    : boundsOf([corner(0, descent), corner(item.width, descent), corner(0, ascent), corner(item.width, ascent)])
   // The size is measured on the page as shown, so a /UserUnit other than 1 is counted like the box and the page size are.
   const [ox, oy] = toView(e, f)
   const [tx, ty] = toView(e + c, f + d)
