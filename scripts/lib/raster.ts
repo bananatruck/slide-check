@@ -71,15 +71,16 @@ export function pictureOfWords(lines: readonly string[], ink: Rgb, paper: Rgb, s
   const height = (lines.length * 10 + 2) * scale
   const rgb = blank(width, height, paper)
   lines.forEach((line, row) => {
-    ;[...line].forEach((ch, col) => {
+    for (let col = 0; col < line.length; col += 1) {
+      const ch = line.charAt(col)
       const glyph = GLYPHS[ch]
       if (glyph === undefined) throw new Error(`No pixel glyph for ${JSON.stringify(ch)}`)
       glyph.forEach((bits, gy) => {
-        ;[...bits].forEach((bit, gx) => {
-          if (bit === '1') fillRect(rgb, width, (1 + col * 6 + gx) * scale, (1 + row * 10 + gy) * scale, scale, scale, ink)
-        })
+        for (let gx = 0; gx < bits.length; gx += 1) {
+          if (bits.charAt(gx) === '1') fillRect(rgb, width, (1 + col * 6 + gx) * scale, (1 + row * 10 + gy) * scale, scale, scale, ink)
+        }
       })
-    })
+    }
   })
   return { width, height, rgb }
 }
