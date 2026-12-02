@@ -1,0 +1,152 @@
+import { describe, expect, it } from 'vitest'
+import { checkSlide, equivalentSize, isAboveInColumn, isLargeText, readLate, DEFAULT_SETTINGS } from '../src/checks.ts'
+import { contrastRatio, type ColourSample, type Rect, type Rgb } from '../src/contrast.ts'
+import type { SlideFacts, SlideImage, TextLine } from '../src/extract.ts'
+
+function line(streamIndex: number, text: string, box: Rect, extra: Partial<TextLine> = {}): TextLine {
+  return { streamIndex, text, box, size: 24, bold: false, fontName: 'Helvetica', artifact: false, readPosition: streamIndex, ...extra }
+}
+
+function slide(lines: TextLine[], images: SlideImage[] = [], extra: Partial<SlideFacts> = {}): SlideFacts {
+  return { pageNumber: 1, width: 960, height: 540, tagged: false, lines, images, ...extra }
+}
+
+function measured(text: Rgb, background: Rgb, busyBackground = false): ColourSample {
+  return { kind: 'measured', text, background, ratio: contrastRatio(text, background), backgroundShare: busyBackground ? 0.3 : 0.8, busyBackground }
+}
+
+const none = new Map<number, ColourSample>()
+
+describe('size rules', () => {
+  it('scales sizes to a 7.5 inch tall slide by the short side of the page', () => {
+    expect(equivalentSize(18, { width: 960, height: 540 })).toBe(18)
+    expect(equivalentSize(18, { width: 720, height: 540 })).toBe(18)
+    expect(equivalentSize(20, { width: 1920, height: 1080 })).toBe(10)
+    expect(equivalentSize(20, { width: 612, height: 792 })).toBeCloseTo(17.65, 2)
+  })
+
+  it('follows the WCAG large text thresholds', () => {
+    expect(isLargeText(18, false)).toBe(true)
+    expect(isLargeText(17.9, false)).toBe(false)
+    expect(isLargeText(14, true)).toBe(true)
+    expect(isLargeText(13.9, true)).toBe(false)
+  })
+
+  it('flags text below the minimum and reports the measured size', () => {
+    const report = checkSlide(slide([line(0, 'Footnote', { x0: 60, y0: 480, x1: 300, y1: 492 }, { size: 11 }), line(1, 'Body', { x0: 60, y0: 200, x1: 300, y1: 230 })]), none, DEFAULT_SETTINGS)
+    const small = report.findings.filter((f) => f.check === 'small-text')
+    expect(small).toHaveLength(1)
+    expect(small[0]?.text).toBe('Footnote')
+    expect(small[0]?.measured).toBe('11 pt; the minimum set is 18 pt')
+    expect(small[0]?.estimate).toBe(false)
+  })
+
+  it('states the scaled size on a page that is not 7.5 inches tall', () => {
+    const report = checkSlide(slide([line(0, 'Tiny', { x0: 0, y0: 0, x1: 10, y1: 10 }, { size: 24 })], [], { width: 1920, height: 1080 }), none, DEFAULT_SETTINGS)
+    expect(report.findings[0]?.measured).toBe('24 pt on this page size, like 12 pt on a 7.5 inch tall slide; the minimum set is 18 pt')
+  })
+
+  it('uses the minimum size from the settings', () => {
+    const facts = slide([line(0, 'Body', { x0: 0, y0: 0, x1: 10, y1: 10 }, { size: 20 })])
+    expect(checkSlide(facts, none, { minSize: 18 }).findings).toHaveLength(0)
+    expect(checkSlide(facts, none, { minSize: 24 }).findings).toHaveLength(1)
+  })
+})
+
+describe('contrast check', () => {
+  const box = { x0: 60, y0: 100, x1: 400, y1: 130 }
+
+  it('needs 4.5:1 for normal text and 3:1 for large text', () => {
+    const grey: Rgb = [0x88, 0x88, 0x88] // 3.54:1 on white
+    const big = checkSlide(slide([line(0, 'Big', box, { size: 24 })]), new Map([[0, measured(grey, [255, 255, 255])]]), DEFAULT_SETTINGS)
+    expect(big.findings).toHaveLength(0)
+    const small = checkSlide(slide([line(0, 'Small', box, { size: 16 })]), new Map([[0, measured(grey, [255, 255, 255])]]), { minSize: 12 })
+    expect(small.findings).toHaveLength(1)
+    expect(small.findings[0]?.measured).toBe('3.54:1, text #888888 on #ffffff; normal text needs 4.5:1')
+    expect(small.findings[0]?.estimate).toBe(true)
+  })
+
+  it('treats 14 pt bold as large', () => {
+    const grey: Rgb = [0x88, 0x88, 0x88]
+    const report = checkSlide(slide([line(0, 'Bold', box, { size: 14, bold: true })]), new Map([[0, measured(grey, [255, 255, 255])]]), { minSize: 12 })
+    expect(report.findings).toHaveLength(0)
+  })
+
+  it('says when a background is busy and when nothing could be measured', () => {
+    const report = checkSlide(
+      slide([line(0, 'Over photo', box), line(1, 'Hidden', { ...box, y0: 200, y1: 230 })]),
+      new Map<number, ColourSample>([[0, measured([200, 200, 200], [255, 255, 255], true)], [1, { kind: 'no-ink', background: [255, 255, 255] }]]),
+      DEFAULT_SETTINGS,
+    )
+    expect(report.findings[0]?.detail).toMatch(/picture or gradient/)
+    expect(report.notes.some((n) => n.startsWith('Contrast could not be measured for 1 line:'))).toBe(true)
+    expect(report.notes.some((n) => n.startsWith('1 line sits on a picture or gradient'))).toBe(true)
+  })
+})
+
+describe('reading order rule', () => {
+  const title = { x0: 60, y0: 54, x1: 300, y1: 98 }
+  const bullet = (i: number): Rect => ({ x0: 60, y0: 150 + i * 50, x1: 600, y1: 180 + i * 50 })
+
+  it('recognises a line above another in the same column', () => {
+    expect(isAboveInColumn(title, bullet(0))).toBe(true)
+    expect(isAboveInColumn(bullet(0), title)).toBe(false)
+    expect(isAboveInColumn(title, { x0: 500, y0: 150, x1: 700, y1: 180 })).toBe(false)
+  })
+
+  it('flags a title read after the lines below it', () => {
+    const lines = [line(0, 'One', bullet(0)), line(1, 'Two', bullet(1)), line(2, 'Title', title)]
+    const late = readLate(lines)
+    expect(late.map((l) => l.line.text)).toEqual(['Title'])
+    expect(late[0]?.before.map((l) => l.text)).toEqual(['One', 'Two'])
+    const report = checkSlide(slide(lines), none, DEFAULT_SETTINGS)
+    expect(report.findings.find((f) => f.check === 'reading-order')?.measured).toBe('Read 3rd of 3, after 2 lines below it in the same column')
+  })
+
+  it('does not flag two columns read one after the other', () => {
+    const lines = [
+      line(0, 'Title', { x0: 60, y0: 54, x1: 900, y1: 98 }),
+      line(1, 'Left head', { x0: 60, y0: 160, x1: 260, y1: 196 }),
+      line(2, 'Left body', { x0: 60, y0: 218, x1: 400, y1: 245 }),
+      line(3, 'Right head', { x0: 520, y0: 160, x1: 720, y1: 196 }),
+      line(4, 'Right body', { x0: 520, y0: 218, x1: 860, y1: 245 }),
+    ]
+    expect(readLate(lines)).toEqual([])
+  })
+
+  it('ignores lines a screen reader does not read, and lines on one baseline', () => {
+    const lines = [line(0, 'Body', bullet(0)), line(1, 'Page 3', title, { readPosition: null, artifact: true }), line(2, 'Same row', { ...bullet(0), x0: 300 })]
+    expect(readLate(lines)).toEqual([])
+  })
+})
+
+describe('image and picture checks', () => {
+  const picture: SlideImage = { box: { x0: 40, y0: 180, x1: 920, y1: 356 }, status: 'undescribed', alt: null, emptyAlt: false }
+
+  it('explains why an image has no text alternative', () => {
+    expect(checkSlide(slide([], [picture]), none, DEFAULT_SETTINGS).findings[0]?.measured).toMatch(/no tags/)
+    expect(checkSlide(slide([], [{ ...picture, emptyAlt: true }], { tagged: true }), none, DEFAULT_SETTINGS).findings[0]?.measured).toMatch(/empty \/Alt/)
+    expect(checkSlide(slide([], [picture], { tagged: true }), none, DEFAULT_SETTINGS).findings[0]?.measured).toMatch(/not inside a tag/)
+  })
+
+  it('reports a slide whose only content is pictures', () => {
+    const report = checkSlide(slide([], [picture]), none, DEFAULT_SETTINGS)
+    const finding = report.findings.find((f) => f.check === 'text-in-picture')
+    expect(finding?.measured).toBe('No text layer on this slide; 1 picture, the largest covering 30% of the slide')
+  })
+
+  it('does not report decoration, and lists alt text for a person to judge', () => {
+    const report = checkSlide(
+      slide([line(0, 'Hi', { x0: 0, y0: 0, x1: 10, y1: 10 })], [{ ...picture, status: 'decorative' }, { ...picture, status: 'described', alt: 'A chart' }]),
+      none,
+      DEFAULT_SETTINGS,
+    )
+    expect(report.findings.filter((f) => f.check !== 'low-contrast')).toEqual([])
+    expect(report.notes).toContain('An image has this alt text, which only a person can judge: "A chart"')
+    expect(report.notes).toContain('1 image is marked as decoration by the file, so a screen reader skips it.')
+  })
+
+  it('does not call a slide of decoration only a picture of text', () => {
+    expect(checkSlide(slide([], [{ ...picture, status: 'decorative' }]), none, DEFAULT_SETTINGS).findings).toEqual([])
+  })
+})

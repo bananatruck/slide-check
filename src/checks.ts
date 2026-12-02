@@ -1,0 +1,210 @@
+// The five checks. Each turns measured facts into findings that carry the measured value.
+
+import { hex, type ColourSample, type Rect, type Rgb } from './contrast.ts'
+import type { SlideFacts, SlideImage, TextLine } from './extract.ts'
+
+export type CheckId = 'small-text' | 'low-contrast' | 'image-no-alt' | 'reading-order' | 'text-in-picture'
+
+export const CHECK_NAMES: Readonly<Record<CheckId, string>> = {
+  'small-text': 'Text too small',
+  'low-contrast': 'Low contrast',
+  'image-no-alt': 'Image with no text alternative',
+  'reading-order': 'Reading order out of place',
+  'text-in-picture': 'Text only in a picture',
+}
+
+export const CHECK_ORDER: readonly CheckId[] = ['small-text', 'low-contrast', 'image-no-alt', 'reading-order', 'text-in-picture']
+
+export interface Finding {
+  readonly check: CheckId
+  /** Where on the slide, in slide points, when the finding has a place. */
+  readonly box: Rect | null
+  /** The text the finding is about, if any. */
+  readonly text: string | null
+  /** The measured value, in words. */
+  readonly measured: string
+  /** What the number means and what to do. */
+  readonly detail: string
+  /** True when the value is an estimate rather than read exactly from the file. */
+  readonly estimate: boolean
+  readonly colours?: { readonly text: Rgb; readonly background: Rgb }
+}
+
+export interface Settings {
+  /** Smallest text size, in points on a standard 7.5 inch tall slide. */
+  readonly minSize: number
+}
+
+export const DEFAULT_SETTINGS: Settings = { minSize: 18 }
+
+/** The height in points of a standard slide (7.5 inches); sizes are scaled to it. */
+export const STANDARD_SLIDE_HEIGHT = 540
+
+export interface SlideReport {
+  readonly facts: SlideFacts
+  readonly findings: readonly Finding[]
+  /** Facts worth knowing that are not barriers, such as alt text to review or values that could not be measured. */
+  readonly notes: readonly string[]
+}
+
+function fmt(n: number): string {
+  return Number.isInteger(n) ? String(n) : n.toFixed(1)
+}
+
+/** Size scaled to a standard 7.5 inch tall slide, so a big page with big text is not flagged. */
+export function equivalentSize(size: number, facts: Pick<SlideFacts, 'width' | 'height'>): number {
+  const shortSide = Math.min(facts.width, facts.height)
+  return shortSide > 0 ? (size * STANDARD_SLIDE_HEIGHT) / shortSide : size
+}
+
+/** WCAG treats text of at least 18 pt, or 14 pt bold, as large; large text needs 3:1 instead of 4.5:1. */
+export function isLargeText(equivalent: number, bold: boolean): boolean {
+  return equivalent >= 18 || (bold && equivalent >= 14)
+}
+
+function quote(text: string): string {
+  return text.length > 80 ? `${text.slice(0, 77)}...` : text
+}
+
+function ordinal(n: number): string {
+  const tens = n % 100
+  if (tens >= 11 && tens <= 13) return `${String(n)}th`
+  return `${String(n)}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`
+}
+
+function overlapsHorizontally(a: Rect, b: Rect): boolean {
+  return Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0
+}
+
+/** True when line `upper` sits wholly above line `lower` on the slide and shares part of its column. */
+export function isAboveInColumn(upper: Rect, lower: Rect): boolean {
+  const tolerance = 0.1 * Math.min(upper.y1 - upper.y0, lower.y1 - lower.y0)
+  return upper.y1 <= lower.y0 + tolerance && overlapsHorizontally(upper, lower)
+}
+
+/** Lines a screen reader reaches only after lines that sit below them in the same column. */
+export function readLate(lines: readonly TextLine[]): { line: TextLine; before: TextLine[] }[] {
+  const read = lines.filter((l) => l.readPosition !== null).sort((a, b) => (a.readPosition ?? 0) - (b.readPosition ?? 0))
+  const late: { line: TextLine; before: TextLine[] }[] = []
+  read.forEach((line, i) => {
+    const before = read.slice(0, i).filter((earlier) => isAboveInColumn(line.box, earlier.box))
+    if (before.length > 0) late.push({ line, before })
+  })
+  return late
+}
+
+function smallText(facts: SlideFacts, settings: Settings): Finding[] {
+  const standard = Math.abs(Math.min(facts.width, facts.height) - STANDARD_SLIDE_HEIGHT) < 0.5
+  return facts.lines.flatMap((line) => {
+    const equivalent = equivalentSize(line.size, facts)
+    if (equivalent >= settings.minSize - 0.05) return []
+    const measured = standard
+      ? `${fmt(line.size)} pt; the minimum set is ${fmt(settings.minSize)} pt`
+      : `${fmt(line.size)} pt on this page size, like ${fmt(equivalent)} pt on a 7.5 inch tall slide; the minimum set is ${fmt(settings.minSize)} pt`
+    return [{
+      check: 'small-text' as const,
+      box: line.box,
+      text: line.text,
+      measured,
+      detail: 'Hard to read from the back of a room or on a phone. Make it larger, or move it to the notes or a handout.',
+      estimate: false,
+    }]
+  })
+}
+
+function lowContrast(facts: SlideFacts, samples: ReadonlyMap<number, ColourSample>): { findings: Finding[]; unmeasured: number; busy: number } {
+  const findings: Finding[] = []
+  let unmeasured = 0
+  let busy = 0
+  for (const line of facts.lines) {
+    const sample = samples.get(line.streamIndex)
+    if (sample === undefined || sample.kind !== 'measured') {
+      unmeasured += 1
+      continue
+    }
+    if (sample.busyBackground) busy += 1
+    const large = isLargeText(equivalentSize(line.size, facts), line.bold)
+    const needed = large ? 3 : 4.5
+    if (sample.ratio >= needed) continue
+    const ratio = sample.ratio
+    findings.push({
+      check: 'low-contrast',
+      box: line.box,
+      text: line.text,
+      measured: `${ratio.toFixed(2)}:1, text ${hex(sample.text)} on ${hex(sample.background)}; ${large ? 'large' : 'normal'} text needs ${fmt(needed)}:1`,
+      detail: sample.busyBackground
+        ? 'Estimated from the rendered slide. The background behind this text is a picture or gradient, so the ratio varies along the line; this is the ratio against its most common colour.'
+        : 'Estimated from the rendered slide by the WCAG 2 formula. Use a darker text colour or a lighter background (or the reverse).',
+      estimate: true,
+      colours: { text: sample.text, background: sample.background },
+    })
+  }
+  return { findings, unmeasured, busy }
+}
+
+function imageFinding(image: SlideImage, tagged: boolean): Finding {
+  const measured = !tagged
+    ? 'This PDF has no tags, so no image in it can carry a text alternative'
+    : image.emptyAlt
+      ? 'The tag around this image has an empty /Alt'
+      : 'This image is not inside a tag with /Alt text and is not marked as decoration'
+  return {
+    check: 'image-no-alt',
+    box: image.box,
+    text: null,
+    measured,
+    detail: 'A screen reader user hears nothing, or only "image", here. Add alt text in the slide software and export a tagged PDF; mark purely decorative pictures as decorative.',
+    estimate: false,
+  }
+}
+
+function readingOrder(facts: SlideFacts): Finding[] {
+  const readCount = facts.lines.filter((l) => l.readPosition !== null).length
+  const source = facts.tagged ? 'the tag order' : 'the order the text is written in the file (this PDF has no tags)'
+  return readLate(facts.lines).map(({ line, before }) => ({
+    check: 'reading-order' as const,
+    box: line.box,
+    text: line.text,
+    measured: `Read ${ordinal((line.readPosition ?? 0) + 1)} of ${String(readCount)}, after ${String(before.length)} line${before.length === 1 ? '' : 's'} below it in the same column`,
+    detail: `A screen reader follows ${source}. Fix the order in the slide software (in PowerPoint, the Selection Pane or the Reading Order pane) and export again.`,
+    estimate: false,
+  }))
+}
+
+function textInPicture(facts: SlideFacts): Finding[] {
+  const readable = facts.lines.filter((l) => !l.artifact)
+  const pictures = facts.images.filter((i) => i.status !== 'decorative')
+  if (readable.length > 0 || pictures.length === 0) return []
+  const largest = [...pictures].sort((a, b) => (b.box.x1 - b.box.x0) * (b.box.y1 - b.box.y0) - (a.box.x1 - a.box.x0) * (a.box.y1 - a.box.y0))[0] as SlideImage
+  const area = ((largest.box.x1 - largest.box.x0) * (largest.box.y1 - largest.box.y0)) / (facts.width * facts.height)
+  return [{
+    check: 'text-in-picture',
+    box: largest.box,
+    text: null,
+    measured: `No text layer on this slide; ${String(pictures.length)} picture${pictures.length === 1 ? '' : 's'}, the largest covering ${String(Math.round(area * 100))}% of the slide`,
+    detail: 'Any words on this slide are pixels, so a screen reader cannot read them, nobody can search or copy them, and they blur when enlarged. Retype them as real text. This tool does not read the picture itself, so it cannot say whether it holds words.',
+    estimate: false,
+  }]
+}
+
+/** Runs every check on one slide. `samples` maps a line's stream index to its measured colours. */
+export function checkSlide(facts: SlideFacts, samples: ReadonlyMap<number, ColourSample>, settings: Settings): SlideReport {
+  const contrast = lowContrast(facts, samples)
+  const findings = [
+    ...smallText(facts, settings),
+    ...contrast.findings,
+    ...facts.images.filter((i) => i.status === 'undescribed').map((i) => imageFinding(i, facts.tagged)),
+    ...readingOrder(facts),
+    ...textInPicture(facts),
+  ]
+  const notes: string[] = []
+  for (const image of facts.images) {
+    if (image.status === 'described' && image.alt !== null) notes.push(`An image has this alt text, which only a person can judge: "${quote(image.alt)}"`)
+  }
+  const decorative = facts.images.filter((i) => i.status === 'decorative').length
+  if (decorative > 0) notes.push(`${String(decorative)} image${decorative === 1 ? ' is' : 's are'} marked as decoration by the file, so a screen reader skips ${decorative === 1 ? 'it' : 'them'}.`)
+  if (contrast.unmeasured > 0) notes.push(`Contrast could not be measured for ${String(contrast.unmeasured)} line${contrast.unmeasured === 1 ? '' : 's'}: no text colour stood out from the background in the rendered pixels (the text may be invisible, as in scanned slides with a hidden text layer, or drawn over a busy picture).`)
+  if (contrast.busy > 0) notes.push(`${String(contrast.busy)} line${contrast.busy === 1 ? ' sits' : 's sit'} on a picture or gradient; ${contrast.busy === 1 ? 'its' : 'their'} contrast is measured against the most common background colour only.`)
+  if (facts.lines.length === 0 && facts.images.length === 0) notes.push('This slide has no text and no pictures.')
+  return { facts, findings, notes }
+}
