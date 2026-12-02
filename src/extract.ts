@@ -5,6 +5,7 @@
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import type { StructTreeNode, TextContent, TextItem, TextStyle } from 'pdfjs-dist/types/src/display/api'
 import type { Rect } from './contrast.ts'
+import { NoPagesError } from './errors.ts'
 
 /** pdf.js operator codes, passed in so this module does not load pdf.js itself. */
 export type OpsTable = Readonly<Record<string, number>>
@@ -334,6 +335,7 @@ export async function extractPage(page: PDFPageProxy, deps: PageDeps): Promise<S
 }
 
 export async function extractDeck(doc: PDFDocumentProxy): Promise<DeckFacts> {
+  if (doc.numPages === 0) throw new NoPagesError()
   const { info } = await doc.getMetadata()
   const record = info as Record<string, unknown>
   const title = typeof record.Title === 'string' && record.Title.trim() !== '' ? record.Title.trim() : null

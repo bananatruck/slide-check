@@ -6,6 +6,7 @@ import { CHECK_NAMES, CHECK_ORDER, DEFAULT_SETTINGS, type CheckId, type Finding,
 import { buildCompanion, companionHtml, companionText } from './companion.ts'
 import { hex } from './contrast.ts'
 import { deckBarriers } from './deck.ts'
+import { describeError } from './errors.ts'
 
 type Child = Node | string | null | false
 type Attrs = Record<string, string | boolean | undefined>
@@ -80,13 +81,6 @@ async function run(data: Uint8Array, fileName: string): Promise<void> {
   } finally {
     setBusy(false)
   }
-}
-
-function describeError(error: unknown): string {
-  const name = error instanceof Error ? error.name : ''
-  if (name === 'PasswordException') return 'This PDF is protected by a password, so it cannot be checked here. Open it in your PDF reader, save a copy without the password, and try that copy.'
-  if (name === 'InvalidPDFException') return 'This file could not be read as a PDF. Check that it is a PDF and not, for example, a PowerPoint file renamed to .pdf.'
-  return `The deck could not be checked: ${error instanceof Error ? error.message : String(error)}`
 }
 
 function show(): void {
