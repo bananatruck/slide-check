@@ -75,6 +75,14 @@ describe('contrast check', () => {
     expect(small.findings[0]?.estimate).toBe(true)
   })
 
+  it('never shows a failing ratio rounded up to the threshold it fails', () => {
+    const sample: ColourSample = { kind: 'measured', text: [0x77, 0x77, 0x77], background: [255, 255, 255], ratio: 4.497, backgroundShare: 0.8, busyBackground: false }
+    const report = checkSlide(slide([line(0, 'Almost', box, { size: 16 })]), new Map([[0, sample]]), { minSize: 12 })
+    expect(report.findings[0]?.measured).toBe('4.49:1, text #777777 on #ffffff; normal text needs 4.5:1')
+    const large: ColourSample = { ...sample, ratio: 2.9999 }
+    expect(checkSlide(slide([line(0, 'Big', box)]), new Map([[0, large]]), DEFAULT_SETTINGS).findings[0]?.measured).toMatch(/^2\.99:1/)
+  })
+
   it('treats 14 pt bold as large', () => {
     const grey: Rgb = [0x88, 0x88, 0x88]
     const report = checkSlide(slide([line(0, 'Bold', box, { size: 14, bold: true })]), new Map([[0, measured(grey, [255, 255, 255])]]), { minSize: 12 })

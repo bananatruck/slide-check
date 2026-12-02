@@ -124,7 +124,8 @@ function lowContrast(facts: SlideFacts, samples: ReadonlyMap<number, ColourSampl
     const large = isLargeText(equivalentSize(line.size, facts), line.bold)
     const needed = large ? 3 : 4.5
     if (sample.ratio >= needed) continue
-    const ratio = sample.ratio
+    // Rounded down, so a ratio that fails is never shown as the threshold it fails (4.497 as 4.50).
+    const ratio = Math.floor(sample.ratio * 100) / 100
     findings.push({
       check: 'low-contrast',
       box: line.box,
