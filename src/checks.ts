@@ -201,6 +201,13 @@ export function checkSlide(facts: SlideFacts, samples: ReadonlyMap<number, Colou
   for (const image of facts.images) {
     if (image.status === 'described' && image.alt !== null) notes.push(`An image has this alt text, which only a person can judge: "${quote(image.alt)}"`)
   }
+  if (findings.some((f) => f.check === 'reading-order')) {
+    const sequence = facts.lines
+      .filter((l) => l.readPosition !== null)
+      .sort((a, b) => (a.readPosition ?? 0) - (b.readPosition ?? 0))
+      .map((l, i) => `${String(i + 1)}. "${l.text.length > 40 ? `${l.text.slice(0, 37)}...` : l.text}"`)
+    notes.push(`A screen reader gets this slide's text in this order: ${sequence.join(' ')}`)
+  }
   const decorative = facts.images.filter((i) => i.status === 'decorative').length
   if (decorative > 0) notes.push(`${String(decorative)} image${decorative === 1 ? ' is' : 's are'} marked as decoration by the file, so a screen reader skips ${decorative === 1 ? 'it' : 'them'}.`)
   if (contrast.unmeasured > 0) notes.push(`Contrast could not be measured for ${String(contrast.unmeasured)} line${contrast.unmeasured === 1 ? '' : 's'}: no text colour stood out from the background in the rendered pixels (the text may be invisible, as in scanned slides with a hidden text layer, or drawn over a busy picture).`)

@@ -101,6 +101,7 @@ describe('reading order rule', () => {
     expect(late[0]?.before.map((l) => l.text)).toEqual(['One', 'Two'])
     const report = checkSlide(slide(lines), none, DEFAULT_SETTINGS)
     expect(report.findings.find((f) => f.check === 'reading-order')?.measured).toBe('Read 3rd of 3, after 2 lines below it in the same column')
+    expect(report.notes).toContain('A screen reader gets this slide\'s text in this order: 1. "One" 2. "Two" 3. "Title"')
   })
 
   it('does not flag two columns read one after the other', () => {
