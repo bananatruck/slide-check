@@ -62,7 +62,7 @@ pnpm size         # size of dist/: the scripts, and what the first visit saves f
 ```
 
 The browser test needs a Chromium: set `CHROMIUM_PATH` to one, or run `pnpm exec playwright-core install chromium` first.
-It checks the planted findings from real rendered pixels, keyboard-only use, axe-core in light and dark colour schemes, the 390 pixel layout, the text version download, that no request goes to another origin, and that the page works offline after the first load.
+It checks the planted findings from real rendered pixels, keyboard-only use (including that focus stays put when a file cannot be read), that each finding's number is read out, axe-core in light and dark colour schemes, the 390 pixel layout, the text version download and its axe-core result, that a file dropped during a check is named rather than lost, that no request goes to another origin, and that the page works offline after the first load.
 
 `pnpm samples` rewrites the two sample decks in `public/samples/` from `scripts/lib/decks.ts`; a test fails if the committed files differ from what the generator writes.
 `scripts/make-chromium-fixture.ts` writes `tests/fixtures/chromium-slides.pdf`, a tagged PDF printed by Chromium from made-up HTML slides, so the extractor is also tested against a real PDF producer with embedded subset fonts.
@@ -84,13 +84,13 @@ It has been checked with axe-core and keyboard-only use in headless Chromium. It
 ## Size, for slow connections and old phones
 
 Measured with `pnpm build && pnpm size`:
-the app script is 472.3 kB (142.6 kB gzipped), the pdf.js worker is 1271.9 kB (379.2 kB gzipped), and the first visit saves 35 files, 3023.2 kB, for offline use (1246.8 kB if every file is sent gzipped).
+at the time of writing, the app script is 473.1 kB (142.8 kB gzipped), the pdf.js worker is 1271.9 kB (379.2 kB gzipped), and the first visit saves 35 files, 3024.0 kB, for offline use (1247.0 kB if every file is sent gzipped).
 The service worker saves all of it, with pdf.js's fonts and decoders and both sample decks, during the first visit; character maps are left out until a deck needs them.
 
 ## Status
 
 Working prototype, built in one session.
-Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 58 tests in 6 files and `pnpm e2e` runs 15 browser checks, all passing.
+Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 86 tests in 12 files and `pnpm e2e` runs 20 browser checks, all passing.
 Not yet tried on real lecture decks exported from PowerPoint, Keynote or Google Slides; the samples are synthetic and the third test file is printed by Chromium.
 
 ## What still needs work

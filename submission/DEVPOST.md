@@ -52,7 +52,7 @@ It serves two of the challenge's starting points: Understand and Interact (a rea
 - The sample decks are written by a small PDF writer in the repository, byte for byte reproducible, with planted problems.
 - A service worker saves the app, pdf.js's fonts and decoders, and both samples for offline use. Character maps for Chinese, Japanese and Korean fonts are saved only once a deck has needed them, so such a deck may not open offline before that.
 - The page follows its own rules: native labelled controls, a skip link, visible focus, a status line for progress, light and dark high-contrast themes, and a one-column layout at 390 pixels wide.
-- 58 Vitest tests, including extraction from both sample decks and from a tagged PDF printed by Chromium, and a 15-check browser test of the production build in headless Chromium: the planted findings from real pixels, keyboard-only use, axe-core in light and dark themes, phone width, the download, no request to another origin, and offline use.
+- 86 Vitest tests, including extraction from both sample decks, from a tagged PDF printed by Chromium and from small hand-written PDFs, the page's own colour contrast and the offline service worker, and a 20-check browser test of the production build in headless Chromium: the planted findings from real pixels, keyboard-only use, axe-core in light and dark themes, phone width, the download and its axe-core result, no request to another origin, and offline use.
 
 AI use: AI coding agents built this project, directed by Kesh, who chose the idea and what ships.
 Tools: Claude (Opus 5.5 agents, with a Fable 5.2 planner).
