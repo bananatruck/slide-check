@@ -228,6 +228,7 @@ try {
     await first.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 30_000 })
     await offlineContext.setOffline(true)
     await first.reload()
+    await first.getByText('You are offline.').waitFor({ timeout: 10_000 })
     await loadSample(first, 'Sample deck with problems')
     const status = (await first.getByRole('status').textContent()) ?? ''
     await offlineContext.close()

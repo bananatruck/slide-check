@@ -286,3 +286,11 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 } else {
   offline.textContent = 'Offline use is not available here.'
 }
+
+const network = byId('network-status', HTMLParagraphElement)
+function updateNetwork(): void {
+  network.hidden = navigator.onLine
+}
+window.addEventListener('online', updateNetwork)
+window.addEventListener('offline', updateNetwork)
+updateNetwork()

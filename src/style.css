@@ -370,6 +370,13 @@ summary {
   margin-bottom: 0.5rem;
 }
 
+.network {
+  font-weight: 700;
+  color: var(--text);
+  border-left: 6px solid var(--text);
+  padding-left: 0.75rem;
+}
+
 .site-footer {
   border-top: 3px solid var(--text);
   margin-top: 2rem;
