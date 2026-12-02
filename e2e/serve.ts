@@ -20,7 +20,14 @@ const TYPES: Record<string, string> = {
 
 export async function serveDist(port = 0): Promise<{ origin: string; close: () => Promise<void> }> {
   const server = createServer((req, res) => {
-    const path = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/')
+    let path: string
+    try {
+      path = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/')
+    } catch {
+      // A malformed escape such as %E0%A4%A would otherwise throw out of the callback and stop the server.
+      res.writeHead(400).end()
+      return
+    }
     if (!path.startsWith(BASE)) {
       res.writeHead(404).end()
       return
