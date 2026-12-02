@@ -12,6 +12,8 @@ function load(cacheName: string, initial: Record<string, Map<string, string>>) {
   let skipped = false
   let claimed = false
   let online = true
+  let hanging = false
+  const timers: number[] = []
   const self = {
     location: { origin: 'https://example.test' },
     addEventListener: (type: string, handler: Handler) => handlers.set(type, handler),
@@ -38,9 +40,9 @@ function load(cacheName: string, initial: Record<string, Map<string, string>>) {
       return Promise.resolve(undefined)
     },
   }
-  const fetch = (req: { url: string }) => (online ? Promise.resolve({ ok: true, body: `network ${new URL(req.url).pathname}`, clone() { return this } }) : Promise.reject(new TypeError('offline')))
+  const fetch = (req: { url: string }) => (hanging ? new Promise(() => undefined) : online ? Promise.resolve({ ok: true, body: `network ${new URL(req.url).pathname}`, clone() { return this } }) : Promise.reject(new TypeError('offline')))
   const Response = { error: () => ({ body: 'error' }) }
-  runInNewContext(serviceWorkerSource(cacheName, '/slide-check/', ['/slide-check/', '/slide-check/index.html']), { self, caches, fetch, Response, URL, Promise })
+  runInNewContext(serviceWorkerSource(cacheName, '/slide-check/', ['/slide-check/', '/slide-check/index.html']), { self, caches, fetch, Response, URL, Promise, setTimeout: (fn: () => void, ms: number) => { timers.push(ms); if (hanging) fn() } })
   const fire = async (type: string, event: Record<string, unknown> = {}): Promise<unknown> => {
     let pending: Promise<unknown> = Promise.resolve()
     let response: Promise<unknown> | undefined
@@ -48,7 +50,7 @@ function load(cacheName: string, initial: Record<string, Map<string, string>>) {
     await pending
     return response === undefined ? undefined : await response
   }
-  return { fire, stores, setOnline: (on: boolean) => { online = on }, state: () => ({ skipped, claimed }) }
+  return { fire, stores, timers, setOnline: (on: boolean) => { online = on }, setHanging: (on: boolean) => { hanging = on }, state: () => ({ skipped, claimed }) }
 }
 
 describe('the generated service worker', () => {
@@ -70,5 +72,14 @@ describe('the generated service worker', () => {
     expect(await sw.fire('fetch', { request: page })).toMatchObject({ body: 'network /slide-check/' })
     sw.setOnline(false)
     expect(await sw.fire('fetch', { request: page })).toMatchObject({ body: 'fresh /slide-check/index.html' })
+  })
+
+  it('falls back to the saved page when the network hangs, as on a weak phone signal', async () => {
+    const sw = load('slide-check-a', {})
+    await sw.fire('install')
+    sw.setHanging(true)
+    const page = { method: 'GET', mode: 'navigate', url: 'https://example.test/slide-check/' }
+    expect(await sw.fire('fetch', { request: page })).toMatchObject({ body: 'fresh /slide-check/index.html' })
+    expect(sw.timers).toEqual([4000])
   })
 })
