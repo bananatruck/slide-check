@@ -28,6 +28,10 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      # The browser test carries the offline, axe-core and no-other-origin claims, so it gates the deploy too.
+      - name: Install Chromium for the browser test
+        run: pnpm exec playwright-core install --with-deps chromium
+      - run: pnpm e2e
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

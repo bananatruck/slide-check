@@ -41,9 +41,13 @@ export function serviceWorkerSource(cacheName: string, scope: string, precache: 
 const CACHE = ${JSON.stringify(cacheName)}
 const SCOPE = ${JSON.stringify(scope)}
 const PRECACHE = ${JSON.stringify(precache)}
+const NAVIGATION_TIMEOUT_MS = 4000
 
+// No skipWaiting: a new version waits until no open page uses the old one. Taking over at once
+// would delete the old version's files, such as its pdf.js worker, from under a page still open.
+// The page itself is always fetched from the network first, so a new deploy is seen on the next load.
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()))
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)))
 })
 
 self.addEventListener('activate', (event) => {
@@ -60,8 +64,13 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE)) return
   if (request.mode === 'navigate') {
-    // Network first for the page itself, so updates arrive; the saved copy when offline.
-    event.respondWith(fetch(request).catch(() => caches.match(SCOPE + 'index.html').then((hit) => hit || Response.error())))
+    // Network first for the page itself, so updates arrive; the saved copy when offline, or when the
+    // network has not answered in a few seconds, as on a weak phone signal.
+    const saved = () => caches.match(SCOPE + 'index.html')
+    const network = fetch(request)
+    const offline = network.catch(() => saved().then((hit) => hit || Response.error()))
+    const slow = new Promise((resolve) => setTimeout(resolve, NAVIGATION_TIMEOUT_MS)).then(saved).then((hit) => hit || offline)
+    event.respondWith(Promise.race([offline, slow]))
     return
   }
   event.respondWith(

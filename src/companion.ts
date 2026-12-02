@@ -33,13 +33,22 @@ export function companionOrder(lines: readonly TextLine[]): TextLine[] {
   const read = lines.filter((l) => !l.artifact)
   const rank = (l: TextLine): number => (l.readPosition === null ? Number.MAX_SAFE_INTEGER / 2 + l.streamIndex : l.readPosition)
   const pending = [...read].sort((a, b) => rank(a) - rank(b))
+  // For each line, how many unplaced lines sit above it in its column. Counting once and updating
+  // as lines are placed keeps a slide with thousands of lines to n squared steps rather than n cubed.
+  const blockers = pending.map((candidate) => pending.filter((other) => other !== candidate && isAboveInColumn(other.box, candidate.box)).length)
+  const placed = pending.map(() => false)
   const out: TextLine[] = []
-  while (pending.length > 0) {
+  for (let step = 0; step < pending.length; step += 1) {
     // The first line in file order that has no unplaced line above it in its column.
-    const index = pending.findIndex((candidate) => !pending.some((other) => other !== candidate && isAboveInColumn(other.box, candidate.box)))
-    // The "above in column" relation has no cycles, so a free line always exists; the fallback is defensive.
-    const [next] = pending.splice(index === -1 ? 0 : index, 1)
-    if (next !== undefined) out.push(next)
+    let index = blockers.findIndex((count, i) => count === 0 && !placed[i])
+    // Boxes of zero height can sit "above" each other; then the file's order decides.
+    if (index === -1) index = placed.indexOf(false)
+    const next = pending[index] as TextLine
+    placed[index] = true
+    out.push(next)
+    pending.forEach((other, i) => {
+      if (!placed[i] && isAboveInColumn(next.box, other.box)) blockers[i] = (blockers[i] ?? 1) - 1
+    })
   }
   return out
 }
@@ -80,7 +89,7 @@ export function companionSlide(facts: SlideFacts): CompanionSlide {
 export function buildCompanion(deck: DeckFacts, slides: readonly SlideFacts[], fileName: string): Companion {
   return {
     title: deck.title ?? fileName.replace(/\.pdf$/i, ''),
-    language: deck.language ?? 'en',
+    language: deck.language ?? 'und',
     slides: slides.map(companionSlide),
   }
 }
@@ -99,7 +108,7 @@ function slideHeading(slide: CompanionSlide): string {
 export function companionHtml(companion: Companion, sourceName: string): string {
   const parts: string[] = []
   for (const slide of companion.slides) {
-    parts.push(`<section>\n<h2>${escapeHtml(slideHeading(slide))}</h2>`)
+    parts.push(`<section>\n<h2 dir="auto">${escapeHtml(slideHeading(slide))}</h2>`)
     if (slide.reordered) parts.push('<p><em>Reading order fixed for this slide: lines above come before lines below them.</em></p>')
     if (slide.title === null && !slide.blocks.some((b) => b.kind === 'line')) parts.push('<p>This slide has no text a screen reader can read.</p>')
     let inList = false
@@ -108,9 +117,9 @@ export function companionHtml(companion: Companion, sourceName: string): string 
       if (isItem && !inList) parts.push('<ul>')
       if (!isItem && inList) parts.push('</ul>')
       inList = isItem
-      if (block.kind === 'image') parts.push(`<p><strong>Picture:</strong> ${escapeHtml(block.alt ?? NO_ALT)}</p>`)
-      else if (block.bullet) parts.push(`<li>${escapeHtml(block.text)}</li>`)
-      else parts.push(`<p>${escapeHtml(block.text)}</p>`)
+      if (block.kind === 'image') parts.push(`<p dir="auto"><strong>Picture:</strong> ${escapeHtml(block.alt ?? NO_ALT)}</p>`)
+      else if (block.bullet) parts.push(`<li dir="auto">${escapeHtml(block.text)}</li>`)
+      else parts.push(`<p dir="auto">${escapeHtml(block.text)}</p>`)
     }
     if (inList) parts.push('</ul>')
     parts.push('</section>')
@@ -129,7 +138,7 @@ h2 { margin-top: 2.5rem; border-top: 2px solid #111; padding-top: 1rem; }
 </head>
 <body>
 <main>
-<h1>${escapeHtml(companion.title)} (text version)</h1>
+<h1 dir="auto">${escapeHtml(companion.title)} (text version)</h1>
 <p>Made by Slide Check from ${escapeHtml(sourceName)}. ${escapeHtml(ORDER_NOTE)}</p>
 ${parts.join('\n')}
 </main>

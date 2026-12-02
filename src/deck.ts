@@ -1,14 +1,21 @@
 // Barriers that belong to the whole file rather than to one slide.
 
-import type { DeckFacts } from './extract.ts'
+import type { DeckFacts, SlideFacts } from './extract.ts'
 
 export interface DeckBarrier {
   readonly name: string
   readonly detail: string
 }
 
-export function deckBarriers(deck: DeckFacts, anyPageTagged: boolean): DeckBarrier[] {
+export function deckBarriers(deck: DeckFacts, slides: readonly SlideFacts[]): DeckBarrier[] {
   const out: DeckBarrier[] = []
+  const anyPageTagged = slides.some((s) => s.tagged)
+  if (slides.length > 0 && slides.every((s) => s.lines.every((l) => l.artifact))) {
+    out.push({
+      name: 'No text layer',
+      detail: `None of the ${String(slides.length)} slide${slides.length === 1 ? '' : 's'} has a text layer, so every word in this deck is a picture or a drawn shape: a screen reader can read none of it, and the text size, contrast and reading order checks have nothing to measure. This happens with scanned slides and with exports that turn text into pictures or outlines. Export again from the slide software as a PDF with real text.`,
+    })
+  }
   if (!deck.marked && !anyPageTagged) {
     out.push({
       name: 'No tags',

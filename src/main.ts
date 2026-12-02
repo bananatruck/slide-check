@@ -6,6 +6,7 @@ import { CHECK_NAMES, CHECK_ORDER, DEFAULT_SETTINGS, type CheckId, type Finding,
 import { buildCompanion, companionHtml, companionText } from './companion.ts'
 import { hex } from './contrast.ts'
 import { deckBarriers } from './deck.ts'
+import { describeError } from './errors.ts'
 
 type Child = Node | string | null | false
 type Attrs = Record<string, string | boolean | undefined>
@@ -42,6 +43,8 @@ const preview = byId('text-preview', HTMLPreElement)
 
 let current: AnalysedDeck | null = null
 let busy = false
+/** Files offered while a check was running, named in the status line when it ends. */
+let notOpened: string[] = []
 
 function settings(): Settings {
   const value = Number(minSize.value)
@@ -54,11 +57,16 @@ function plural(n: number, one: string, many = `${one}s`): string {
 
 function setBusy(on: boolean): void {
   busy = on
-  for (const control of document.querySelectorAll<HTMLButtonElement | HTMLInputElement>('[data-sample], #file-input')) control.disabled = on
+  // aria-disabled rather than disabled: a disabled control loses keyboard focus, which would leave a
+  // keyboard user at the top of the page after an error. Files offered while busy are named afterwards.
+  for (const control of document.querySelectorAll<HTMLButtonElement | HTMLInputElement>('[data-sample], #file-input')) control.setAttribute('aria-disabled', String(on))
 }
 
 async function run(data: Uint8Array, fileName: string): Promise<void> {
-  if (busy) return
+  if (busy) {
+    notOpened.push(fileName)
+    return
+  }
   setBusy(true)
   status.textContent = `Opening ${fileName}.`
   try {
@@ -79,20 +87,17 @@ async function run(data: Uint8Array, fileName: string): Promise<void> {
     status.textContent = describeError(error)
   } finally {
     setBusy(false)
+    if (notOpened.length > 0) {
+      status.textContent = `${status.textContent} ${notOpened.join(', ')} ${notOpened.length === 1 ? 'was' : 'were'} not opened, because another deck was being checked. Drop or choose ${notOpened.length === 1 ? 'it' : 'them'} again now.`
+      notOpened = []
+    }
   }
-}
-
-function describeError(error: unknown): string {
-  const name = error instanceof Error ? error.name : ''
-  if (name === 'PasswordException') return 'This PDF is protected by a password, so it cannot be checked here. Open it in your PDF reader, save a copy without the password, and try that copy.'
-  if (name === 'InvalidPDFException') return 'This file could not be read as a PDF. Check that it is a PDF and not, for example, a PowerPoint file renamed to .pdf.'
-  return `The deck could not be checked: ${error instanceof Error ? error.message : String(error)}`
 }
 
 function show(): void {
   if (current === null) return
   const checked = checkDeck(current, settings())
-  const barriers = deckBarriers(current.deck, checked.some((s) => s.report.facts.tagged))
+  const barriers = deckBarriers(current.deck, checked.map((s) => s.report.facts))
   const findingCount = checked.reduce((sum, s) => sum + s.report.findings.length, 0)
   const slidesWithFindings = checked.filter((s) => s.report.findings.length > 0).length
   resultsHeading.textContent = `Results for ${current.fileName}`
@@ -160,7 +165,7 @@ function renderFinding(finding: Finding, index: number): HTMLLIElement {
   return h(
     'li',
     { class: 'finding', value: String(index + 1) },
-    h('p', { class: 'finding-title' }, h('span', { class: 'num', 'aria-hidden': 'true' }, String(index + 1)), h('strong', {}, CHECK_NAMES[finding.check]), finding.estimate && h('span', { class: 'tag' }, 'Estimate')),
+    h('p', { class: 'finding-title' }, h('span', { class: 'num' }, h('span', { class: 'visually-hidden' }, 'Finding '), String(index + 1)), h('strong', {}, CHECK_NAMES[finding.check]), finding.estimate && h('span', { class: 'tag' }, 'Estimate')),
     finding.text !== null && h('p', { class: 'quote' }, `"${finding.text}"`),
     h('p', { class: 'measured' }, h('span', { class: 'label' }, 'Measured: '), finding.measured),
     finding.colours !== undefined && h('p', { class: 'swatches' }, swatch('Text', hex(finding.colours.text)), swatch('Background', hex(finding.colours.background))),
@@ -188,7 +193,7 @@ function renderSlides(checked: readonly CheckedSlide[]): void {
       h(
         'div',
         { class: 'slide-body' },
-        h('img', { class: 'thumb', src: thumbnail, alt, width: '800', height: String(Math.round((800 * report.facts.height) / report.facts.width)) }),
+        h('img', { class: 'thumb', src: thumbnail, alt, width: '800', height: String(Math.max(1, Math.round((800 * report.facts.height) / report.facts.width))) }),
         h('div', { class: 'slide-text' }, body, report.notes.length > 0 && h('ul', { class: 'notes', 'aria-label': `Notes for slide ${String(n)}` }, ...report.notes.map((note) => h('li', {}, note)))),
       ),
     )
@@ -261,7 +266,12 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-sample]
 minSize.addEventListener('change', () => {
   if (current !== null) show()
 })
-onlyProblems.addEventListener('change', applyFilter)
+onlyProblems.addEventListener('change', () => {
+  applyFilter()
+  const slides = slidesEl.querySelectorAll<HTMLElement>('section.slide')
+  const shown = [...slides].filter((section) => !section.hidden).length
+  status.textContent = onlyProblems.checked ? `Showing the ${plural(shown, 'slide')} with findings, of ${String(slides.length)}.` : `Showing all ${plural(slides.length, 'slide')}.`
+})
 
 document.addEventListener('dragover', (event) => {
   event.preventDefault()

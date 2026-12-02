@@ -91,9 +91,20 @@ export function readLate(lines: readonly TextLine[]): { line: TextLine; before: 
   return late
 }
 
-function smallText(facts: SlideFacts, settings: Settings): Finding[] {
+/**
+ * True when a line is drawn where a reader can see it: it has a size, and the rendered slide shows
+ * ink in its box. Invisible text, such as the hidden text layer of a scanned slide, is neither
+ * too small nor low in contrast; it is reported in a note instead.
+ */
+export function isPainted(line: TextLine, samples: ReadonlyMap<number, ColourSample>): boolean {
+  const kind = samples.get(line.streamIndex)?.kind
+  return line.size > 0 && kind !== 'no-ink' && kind !== 'empty'
+}
+
+function smallText(facts: SlideFacts, settings: Settings, samples: ReadonlyMap<number, ColourSample>): Finding[] {
   const standard = Math.abs(Math.min(facts.width, facts.height) - STANDARD_SLIDE_HEIGHT) < 0.5
   return facts.lines.flatMap((line) => {
+    if (!isPainted(line, samples)) return []
     const equivalent = equivalentSize(line.size, facts)
     if (equivalent >= settings.minSize - 0.05) return []
     const measured = standard
@@ -115,6 +126,7 @@ function lowContrast(facts: SlideFacts, samples: ReadonlyMap<number, ColourSampl
   let unmeasured = 0
   let busy = 0
   for (const line of facts.lines) {
+    if (!isPainted(line, samples)) continue
     const sample = samples.get(line.streamIndex)
     if (sample === undefined || sample.kind !== 'measured') {
       unmeasured += 1
@@ -124,12 +136,16 @@ function lowContrast(facts: SlideFacts, samples: ReadonlyMap<number, ColourSampl
     const large = isLargeText(equivalentSize(line.size, facts), line.bold)
     const needed = large ? 3 : 4.5
     if (sample.ratio >= needed) continue
-    const ratio = sample.ratio
+    // Rounded down, so a ratio that fails is never shown as the threshold it fails (4.497 as 4.50).
+    // On a busy background the ratio varies along the line, so it gets one decimal and "about".
+    const value = sample.busyBackground
+      ? `about ${(Math.floor(sample.ratio * 10) / 10).toFixed(1)}:1 against the most common background colour`
+      : `${(Math.floor(sample.ratio * 100) / 100).toFixed(2)}:1`
     findings.push({
       check: 'low-contrast',
       box: line.box,
       text: line.text,
-      measured: `${ratio.toFixed(2)}:1, text ${hex(sample.text)} on ${hex(sample.background)}; ${large ? 'large' : 'normal'} text needs ${fmt(needed)}:1`,
+      measured: `${value}, text ${hex(sample.text)} on ${hex(sample.background)}; ${large ? 'large' : 'normal'} text needs ${fmt(needed)}:1`,
       detail: sample.busyBackground
         ? 'Estimated from the rendered slide. The background behind this text is a picture or gradient, so the ratio varies along the line; this is the ratio against its most common colour.'
         : 'Estimated from the rendered slide by the WCAG 2 formula. Use a darker text colour or a lighter background (or the reverse).',
@@ -146,7 +162,7 @@ function imageFinding(image: SlideImage, tagged: boolean): Finding {
   let measured: string
   let detail: string
   if (!tagged) {
-    measured = 'This PDF has no tags, so no image in it can carry a text alternative'
+    measured = 'This page has no structure tags, so no image on it can carry a text alternative'
     detail = `A screen reader user hears nothing, or only "image", here. ${IMAGE_ADVICE}`
   } else if (!image.inTag) {
     measured = 'This image is outside the tags: it has no /Alt text and is not marked as decoration'
@@ -160,7 +176,7 @@ function imageFinding(image: SlideImage, tagged: boolean): Finding {
 
 function readingOrder(facts: SlideFacts): Finding[] {
   const readCount = facts.lines.filter((l) => l.readPosition !== null).length
-  const source = facts.tagged ? 'the tag order' : 'the order the text is written in the file (this PDF has no tags)'
+  const source = facts.tagged ? 'the tag order' : 'the order the text is written in the file (this page has no tags)'
   return readLate(facts.lines).map(({ line, before }) => ({
     check: 'reading-order' as const,
     box: line.box,
@@ -191,7 +207,7 @@ function textInPicture(facts: SlideFacts): Finding[] {
 export function checkSlide(facts: SlideFacts, samples: ReadonlyMap<number, ColourSample>, settings: Settings): SlideReport {
   const contrast = lowContrast(facts, samples)
   const findings = [
-    ...smallText(facts, settings),
+    ...smallText(facts, settings, samples),
     ...contrast.findings,
     ...facts.images.filter((i) => i.status === 'undescribed').map((i) => imageFinding(i, facts.tagged)),
     ...readingOrder(facts),
@@ -213,7 +229,9 @@ export function checkSlide(facts: SlideFacts, samples: ReadonlyMap<number, Colou
   }
   const decorative = facts.images.filter((i) => i.status === 'decorative').length
   if (decorative > 0) notes.push(`${String(decorative)} image${decorative === 1 ? ' is' : 's are'} marked as decoration by the file, so a screen reader skips ${decorative === 1 ? 'it' : 'them'}.`)
-  if (contrast.unmeasured > 0) notes.push(`Contrast could not be measured for ${String(contrast.unmeasured)} line${contrast.unmeasured === 1 ? '' : 's'}: no text colour stood out from the background in the rendered pixels (the text may be invisible, as in scanned slides with a hidden text layer, or drawn over a busy picture).`)
+  const hidden = facts.lines.filter((l) => !isPainted(l, samples)).length
+  if (hidden > 0) notes.push(`${hidden === 1 ? '1 line of text is' : `${String(hidden)} lines of text are`} in the file but not visible on the slide (zero size, or no ink in the rendered pixels, as in the hidden text layer of scanned slides), so ${hidden === 1 ? 'its' : 'their'} size and contrast were not judged.`)
+  if (contrast.unmeasured > 0) notes.push(`Contrast could not be measured for ${String(contrast.unmeasured)} line${contrast.unmeasured === 1 ? '' : 's'}.`)
   if (contrast.busy > 0) notes.push(`${String(contrast.busy)} line${contrast.busy === 1 ? ' sits' : 's sit'} on a picture or gradient; ${contrast.busy === 1 ? 'its' : 'their'} contrast is measured against the most common background colour only.`)
   if (facts.lines.length === 0 && facts.images.length === 0) notes.push('This slide has no text and no pictures.')
   return { facts, findings, notes }

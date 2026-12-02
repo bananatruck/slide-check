@@ -143,6 +143,14 @@ try {
     return all.join(' / ')
   })
 
+  await test('each finding number is in the text a screen reader reads, matching the boxes named in the slide picture', async () => {
+    const alt = (await page.locator('#slide-2 img.thumb').getAttribute('alt')) ?? ''
+    const numbers = await page.locator('#slide-2 .finding .num').evaluateAll((spans) => spans.map((s) => (s.closest('[aria-hidden="true"]') === null ? s.textContent : '(hidden)')))
+    assert(alt === 'Slide 2 as rendered, with numbered boxes marking findings 1, 2.', alt)
+    assert(JSON.stringify(numbers) === JSON.stringify(['Finding 1', 'Finding 2']), numbers.join(' / '))
+    return `${alt} ${numbers.join(', ')}`
+  })
+
   await test('results page has no axe-core violations', async () => {
     const violations = await axe(page)
     assert(violations.length === 0, violations.join(', '))
@@ -162,14 +170,37 @@ try {
     return `${String(small.length)} lines under 30 pt on slide 2`
   })
 
+  await test('the filter for slides with findings says what it shows', async () => {
+    await page.getByLabel('Show only slides with findings').check()
+    const shown = (await page.getByRole('status').textContent()) ?? ''
+    const visible = await page.locator('section.slide:not([hidden])').count()
+    await page.getByLabel('Show only slides with findings').uncheck()
+    const all = (await page.getByRole('status').textContent()) ?? ''
+    assert(visible === 4, `${String(visible)} slides visible`)
+    assert(shown === 'Showing the 4 slides with findings, of 5.', shown)
+    assert(all === 'Showing all 5 slides.', all)
+    return `${shown} / ${all}`
+  })
+
   await test('the text version downloads with the repaired reading order', async () => {
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Download as web page/ }).click()])
     const path = await download.path()
     const html = readFileSync(path, 'utf8')
     assert(download.suggestedFilename() === 'water-cycle-with-problems-text-version.html', download.suggestedFilename())
-    assert(html.includes('<h2>Slide 2: Three stages</h2>'), 'slide 2 heading missing')
+    assert(html.includes('<h2 dir="auto">Slide 2: Three stages</h2>'), 'slide 2 heading missing')
     assert(html.includes('Picture with no text alternative in the file.'), 'picture marker missing')
     return download.suggestedFilename()
+  })
+
+  await test('the downloaded text version has no axe-core violations', async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Download as web page/ }).click()])
+    const html = readFileSync(await download.path(), 'utf8')
+    const doc = await browser.newPage()
+    await doc.setContent(html)
+    const violations = await axe(doc)
+    await doc.close()
+    assert(violations.length === 0, violations.join(', '))
+    return 'none'
   })
 
   await test('accessible sample: no findings and no deck-level barriers', async () => {
@@ -188,6 +219,29 @@ try {
     assert(grey !== undefined && grey.includes('text #999999 on #ffffff'), s1.join(' / '))
     assert(s2.length === 0, `slide 2 should be clear: ${s2.join(' / ')}`)
     return grey
+  })
+
+  await test('a file dropped while a deck is being checked is not lost without a word', async () => {
+    await page.getByRole('button', { name: 'Sample deck with problems' }).click()
+    await page.waitForFunction(() => /^(Opening|Checking)/.test(document.getElementById('status')?.textContent ?? ''), undefined, { timeout: 30_000 })
+    await page.evaluate(() => {
+      const data = new DataTransfer()
+      data.items.add(new File(['%PDF-1.4'], 'dropped-late.pdf', { type: 'application/pdf' }))
+      document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }))
+    })
+    await page.waitForFunction(() => document.getElementById('status')?.textContent.startsWith('Done.') === true && document.getElementById('results-heading')?.textContent === 'Results for water-cycle-with-problems.pdf', undefined, { timeout: 60_000 })
+    const status = (await page.getByRole('status').textContent()) ?? ''
+    assert(status.endsWith('dropped-late.pdf was not opened, because another deck was being checked. Drop or choose it again now.'), status)
+    return status
+  })
+
+  await test('keyboard focus stays on the file picker when the chosen file cannot be read', async () => {
+    await page.locator('#file-input').focus()
+    await page.locator('#file-input').setInputFiles({ name: 'not-a-deck.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a pdf') })
+    await page.waitForFunction(() => document.getElementById('status')?.textContent.startsWith('This file could not be read as a PDF') === true, undefined, { timeout: 30_000 })
+    const focused = await page.evaluate(() => document.activeElement?.id ?? document.activeElement?.tagName)
+    assert(focused === 'file-input', `focus is on ${focused}`)
+    return focused
   })
 
   await test('nothing is fetched from another origin', () => {

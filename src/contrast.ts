@@ -51,6 +51,8 @@ const SHIFT = 3
 // A colour must cover at least this share of the box to count as ink. Anti-aliased edges and
 // stray pixels fall below it.
 const MIN_INK_SHARE = 0.02
+// Share of the box height left out at the top and at the bottom.
+const BAND_TRIM = 0.25
 
 /**
  * Estimates the text colour and the background colour inside a text box of a rendered slide.
@@ -60,9 +62,14 @@ const MIN_INK_SHARE = 0.02
  */
 export function estimateTextColours(pixels: Uint8ClampedArray, width: number, height: number, box: Rect): ColourSample {
   const x0 = Math.max(0, Math.floor(box.x0))
-  const y0 = Math.max(0, Math.floor(box.y0))
   const x1 = Math.min(width, Math.ceil(box.x1))
-  const y1 = Math.min(height, Math.ceil(box.y1))
+  // Only the middle half of the line is read: it holds the body of the letters, while an underline,
+  // a table rule or the edge of the next line sits along the top or bottom of the box.
+  const boxTop = Math.max(0, Math.floor(box.y0))
+  const boxBottom = Math.min(height, Math.ceil(box.y1))
+  const trim = Math.floor((boxBottom - boxTop) * BAND_TRIM)
+  const y0 = boxTop + trim
+  const y1 = boxBottom - trim
   if (x1 <= x0 || y1 <= y0) return { kind: 'empty' }
 
   const groups = new Map<number, { count: number; r: number; g: number; b: number }>()

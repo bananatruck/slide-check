@@ -29,6 +29,18 @@ describe('companion reading order', () => {
     expect(companionOrder(lines).map((l) => l.text)).toEqual(['Title', 'Left head', 'Left body', 'Right head', 'Right body'])
   })
 
+  it('orders a slide with thousands of text lines without stalling the page', () => {
+    // Read bottom to top, the worst case for the rule; one line per 0.2 pt, as in a dense table or a scanned text layer.
+    const n = 3000
+    const lines = Array.from({ length: n }, (_, i) => line(i, `Row ${String(n - 1 - i)}`, { x0: 60, y0: (n - 1 - i) * 0.2, x1: 600, y1: (n - 1 - i) * 0.2 + 0.15 }))
+    const started = performance.now()
+    const ordered = companionOrder(lines)
+    const elapsed = performance.now() - started
+    expect(ordered.map((l) => l.text)).toEqual(Array.from({ length: n }, (_, i) => `Row ${String(i)}`))
+    // The cubic version took about a minute here; the limit leaves room for a slow, shared CI machine.
+    expect(elapsed).toBeLessThan(5000)
+  })
+
   it('leaves out artifacts such as page numbers', () => {
     expect(companionOrder([line(0, '7', { x0: 900, y0: 500, x1: 920, y1: 520 }, { artifact: true, readPosition: null })])).toEqual([])
   })
@@ -77,7 +89,10 @@ describe('companion documents for the sample decks', () => {
     expect(accessible.title).toBe('The Water Cycle (accessible sample deck)')
     expect(accessible.language).toBe('en-US')
     expect(problems.title).toBe('water-cycle-with-problems')
-    expect(problems.language).toBe('en')
+    // A file that does not say its language is not claimed to be English: "und" (undetermined)
+    // lets a screen reader use the reader's own voice instead of an English one for, say, French slides.
+    expect(problems.language).toBe('und')
+    expect(companionHtml(problems, 'water-cycle-with-problems.pdf')).toContain('<html lang="und">')
   })
 
   it('fixes the scrambled slide and says so', () => {
@@ -89,11 +104,21 @@ describe('companion documents for the sample decks', () => {
   it('carries alt text into the HTML version and leaves decoration out', () => {
     const html = companionHtml(accessible, 'water-cycle-accessible.pdf')
     expect(html).toContain('<html lang="en-US">')
-    expect(html).toContain('<h2>Slide 3: Where the water goes</h2>')
-    expect(html).toContain('<p><strong>Picture:</strong> Bar chart: oceans hold 97 percent of Earth&#39;s water, ice and snow 2 percent, everything else 1 percent.</p>')
-    expect(html).toContain('<ul>\n<li>Evaporation: the sun warms water into vapour</li>')
+    expect(html).toContain('<h2 dir="auto">Slide 3: Where the water goes</h2>')
+    expect(html).toContain('<p dir="auto"><strong>Picture:</strong> Bar chart: oceans hold 97 percent of Earth&#39;s water, ice and snow 2 percent, everything else 1 percent.</p>')
+    expect(html).toContain('<ul>\n<li dir="auto">Evaporation: the sun warms water into vapour</li>')
     expect(html.match(/<strong>Picture:/g)).toHaveLength(1)
     expect(html).not.toContain('Reading order fixed')
+  })
+
+  it('lets each heading, paragraph and list item take its own direction, so right-to-left text is not mangled', () => {
+    const mixed: Companion = { title: 'دورة الماء', language: 'ar', slides: [{ number: 1, title: 'دورة الماء', blocks: [{ kind: 'line', text: 'التبخر', bullet: true }, { kind: 'line', text: 'Evaporation (English)', bullet: false }], reordered: false }] }
+    const html = companionHtml(mixed, 'deck.pdf')
+    expect(html).toContain('<h1 dir="auto">دورة الماء (text version)</h1>')
+    expect(html).toContain('<h2 dir="auto">Slide 1: دورة الماء</h2>')
+    expect(html).toContain('<li dir="auto">التبخر</li>')
+    expect(html).toContain('<p dir="auto">Evaporation (English)</p>')
+    expect(companionText(mixed, 'deck.pdf')).toContain('Slide 1: دورة الماء\n\n- التبخر\nEvaporation (English)\n')
   })
 
   it('escapes text from the PDF in the HTML version', () => {

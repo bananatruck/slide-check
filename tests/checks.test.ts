@@ -55,6 +55,14 @@ describe('size rules', () => {
     expect(report.findings[0]?.measured).toBe('24 pt on this page size, like 12 pt on a 7.5 inch tall slide; the minimum set is 18 pt')
   })
 
+  it('does not judge the size of text that is not painted: zero size, or no ink in the rendered slide', () => {
+    const hidden = line(0, 'ocr layer words', { x0: 60, y0: 100, x1: 300, y1: 106 }, { size: 6 })
+    const zero = line(1, 'zero size', { x0: 60, y0: 200, x1: 60, y1: 200 }, { size: 0 })
+    const report = checkSlide(slide([hidden, zero]), new Map<number, ColourSample>([[0, { kind: 'no-ink', background: [255, 255, 255] }]]), DEFAULT_SETTINGS)
+    expect(report.findings).toEqual([])
+    expect(report.notes).toContain('2 lines of text are in the file but not visible on the slide (zero size, or no ink in the rendered pixels, as in the hidden text layer of scanned slides), so their size and contrast were not judged.')
+  })
+
   it('uses the minimum size from the settings', () => {
     const facts = slide([line(0, 'Body', { x0: 0, y0: 0, x1: 10, y1: 10 }, { size: 20 })])
     expect(checkSlide(facts, none, { minSize: 18 }).findings).toHaveLength(0)
@@ -75,6 +83,14 @@ describe('contrast check', () => {
     expect(small.findings[0]?.estimate).toBe(true)
   })
 
+  it('never shows a failing ratio rounded up to the threshold it fails', () => {
+    const sample: ColourSample = { kind: 'measured', text: [0x77, 0x77, 0x77], background: [255, 255, 255], ratio: 4.497, backgroundShare: 0.8, busyBackground: false }
+    const report = checkSlide(slide([line(0, 'Almost', box, { size: 16 })]), new Map([[0, sample]]), { minSize: 12 })
+    expect(report.findings[0]?.measured).toBe('4.49:1, text #777777 on #ffffff; normal text needs 4.5:1')
+    const large: ColourSample = { ...sample, ratio: 2.9999 }
+    expect(checkSlide(slide([line(0, 'Big', box)]), new Map([[0, large]]), DEFAULT_SETTINGS).findings[0]?.measured).toMatch(/^2\.99:1/)
+  })
+
   it('treats 14 pt bold as large', () => {
     const grey: Rgb = [0x88, 0x88, 0x88]
     const report = checkSlide(slide([line(0, 'Bold', box, { size: 14, bold: true })]), new Map([[0, measured(grey, [255, 255, 255])]]), { minSize: 12 })
@@ -88,7 +104,9 @@ describe('contrast check', () => {
       DEFAULT_SETTINGS,
     )
     expect(report.findings[0]?.detail).toMatch(/picture or gradient/)
-    expect(report.notes.some((n) => n.startsWith('Contrast could not be measured for 1 line:'))).toBe(true)
+    // The ratio moves along a line on a busy background, so it is not given to two decimals.
+    expect(report.findings[0]?.measured).toBe('about 1.6:1 against the most common background colour, text #c8c8c8 on #ffffff; large text needs 3:1')
+    expect(report.notes.some((n) => n.startsWith('1 line of text is in the file but not visible on the slide'))).toBe(true)
     expect(report.notes.some((n) => n.startsWith('1 line sits on a picture or gradient'))).toBe(true)
   })
 })
@@ -110,6 +128,7 @@ describe('reading order rule', () => {
     expect(late[0]?.before.map((l) => l.text)).toEqual(['One', 'Two'])
     const report = checkSlide(slide(lines), none, DEFAULT_SETTINGS)
     expect(report.findings.find((f) => f.check === 'reading-order')?.measured).toBe('Read 3rd of 3, after 2 lines below it in the same column')
+    expect(report.findings.find((f) => f.check === 'reading-order')?.detail).toMatch(/^A screen reader follows the order the text is written in the file \(this page has no tags\)\./)
     expect(report.notes).toContain('A screen reader gets this slide\'s text in this order: 1. "One" 2. "Two" 3. "Title"')
   })
 
@@ -134,7 +153,8 @@ describe('image and picture checks', () => {
   const picture: SlideImage = { box: { x0: 40, y0: 180, x1: 920, y1: 356 }, status: 'undescribed', alt: null, emptyAlt: false, inTag: true }
 
   it('explains why an image has no text alternative', () => {
-    expect(checkSlide(slide([], [picture]), none, DEFAULT_SETTINGS).findings[0]?.measured).toMatch(/no tags/)
+    // Tags are read per page, and a deck can have tags on some pages only, so the wording is about the page.
+    expect(checkSlide(slide([], [picture]), none, DEFAULT_SETTINGS).findings[0]?.measured).toBe('This page has no structure tags, so no image on it can carry a text alternative')
     expect(checkSlide(slide([], [{ ...picture, emptyAlt: true }], { tagged: true }), none, DEFAULT_SETTINGS).findings[0]?.measured).toMatch(/empty \/Alt/)
     expect(checkSlide(slide([], [picture], { tagged: true }), none, DEFAULT_SETTINGS).findings[0]?.measured).toBe('This image is inside a tag with no /Alt text')
     expect(checkSlide(slide([], [{ ...picture, inTag: false }], { tagged: true }), none, DEFAULT_SETTINGS).findings[0]?.measured).toMatch(/^This image is outside the tags/)
