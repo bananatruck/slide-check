@@ -39,7 +39,7 @@ The five checks:
 - Reading order out of place: a line a screen reader reaches after a line below it in the same column, with the full order a screen reader gets.
 - Text only in a picture: a slide with pictures and no text layer at all.
 
-The file as a whole is also checked for tags, a document language and a title.
+The file as a whole is also checked for tags, a document language, a title, and whether any slide has a text layer at all (a scanned deck, or one whose text was turned into pictures or outlines, is said to be one rather than passed).
 The text version, as HTML or plain text, has one heading per slide, the reading order repaired, bullets as real lists, and every picture with its alt text or a note that it has none.
 
 It serves two of the challenge's starting points: Understand and Interact (a readable version of the deck for screen reader users, and a list of what to fix), and Connect (the file never leaves the device, and after the first visit the page works with no network).

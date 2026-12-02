@@ -29,7 +29,7 @@ After the first visit the page works with no network at all.
 | Reading order out of place | The order a screen reader gets (the tag order, or the order text is written in the file when there are no tags) against where each line sits | A line read after a line below it in the same column |
 | Text only in a picture | Slides with pictures and no text layer at all | Any such slide |
 
-The whole file is also checked for tags, a document language and a title.
+The whole file is also checked for tags, a document language, a title, and whether any slide has a text layer at all, so a scanned deck, or one whose text was exported as pictures or outlines, is reported as such rather than passed with no findings.
 
 Where a finding has a value that is estimated rather than read exactly from the file (contrast), it carries an "Estimate" label and says why.
 

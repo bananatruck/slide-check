@@ -86,7 +86,7 @@ async function run(data: Uint8Array, fileName: string): Promise<void> {
 function show(): void {
   if (current === null) return
   const checked = checkDeck(current, settings())
-  const barriers = deckBarriers(current.deck, checked.some((s) => s.report.facts.tagged))
+  const barriers = deckBarriers(current.deck, checked.map((s) => s.report.facts))
   const findingCount = checked.reduce((sum, s) => sum + s.report.findings.length, 0)
   const slidesWithFindings = checked.filter((s) => s.report.findings.length > 0).length
   resultsHeading.textContent = `Results for ${current.fileName}`
