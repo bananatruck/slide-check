@@ -96,6 +96,8 @@ describe('contrast check', () => {
       DEFAULT_SETTINGS,
     )
     expect(report.findings[0]?.detail).toMatch(/picture or gradient/)
+    // The ratio moves along a line on a busy background, so it is not given to two decimals.
+    expect(report.findings[0]?.measured).toBe('about 1.6:1 against the most common background colour, text #c8c8c8 on #ffffff; large text needs 3:1')
     expect(report.notes.some((n) => n.startsWith('Contrast could not be measured for 1 line:'))).toBe(true)
     expect(report.notes.some((n) => n.startsWith('1 line sits on a picture or gradient'))).toBe(true)
   })

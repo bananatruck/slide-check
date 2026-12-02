@@ -125,12 +125,15 @@ function lowContrast(facts: SlideFacts, samples: ReadonlyMap<number, ColourSampl
     const needed = large ? 3 : 4.5
     if (sample.ratio >= needed) continue
     // Rounded down, so a ratio that fails is never shown as the threshold it fails (4.497 as 4.50).
-    const ratio = Math.floor(sample.ratio * 100) / 100
+    // On a busy background the ratio varies along the line, so it gets one decimal and "about".
+    const value = sample.busyBackground
+      ? `about ${(Math.floor(sample.ratio * 10) / 10).toFixed(1)}:1 against the most common background colour`
+      : `${(Math.floor(sample.ratio * 100) / 100).toFixed(2)}:1`
     findings.push({
       check: 'low-contrast',
       box: line.box,
       text: line.text,
-      measured: `${ratio.toFixed(2)}:1, text ${hex(sample.text)} on ${hex(sample.background)}; ${large ? 'large' : 'normal'} text needs ${fmt(needed)}:1`,
+      measured: `${value}, text ${hex(sample.text)} on ${hex(sample.background)}; ${large ? 'large' : 'normal'} text needs ${fmt(needed)}:1`,
       detail: sample.busyBackground
         ? 'Estimated from the rendered slide. The background behind this text is a picture or gradient, so the ratio varies along the line; this is the ratio against its most common colour.'
         : 'Estimated from the rendered slide by the WCAG 2 formula. Use a darker text colour or a lighter background (or the reverse).',
