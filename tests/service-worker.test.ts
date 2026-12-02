@@ -14,6 +14,7 @@ function load(cacheName: string, initial: Record<string, Map<string, string>>) {
   let online = true
   let hanging = false
   const timers: number[] = []
+  const precacheModes: (string | undefined)[] = []
   const self = {
     location: { origin: 'https://example.test' },
     addEventListener: (type: string, handler: Handler) => handlers.set(type, handler),
@@ -29,7 +30,14 @@ function load(cacheName: string, initial: Record<string, Map<string, string>>) {
   }
   const caches = {
     open: (name: string) => Promise.resolve({
-      addAll: (urls: string[]) => { for (const u of urls) store(name).set(u, `fresh ${u}`); return Promise.resolve() },
+      addAll: (requests: (string | { url: string; cache?: string })[]) => {
+        for (const r of requests) {
+          const u = typeof r === 'string' ? r : r.url
+          precacheModes.push(typeof r === 'string' ? undefined : r.cache)
+          store(name).set(u, `fresh ${u}`)
+        }
+        return Promise.resolve()
+      },
       put: (req: { url: string }, res: { body: string }) => { store(name).set(new URL(req.url).pathname, res.body); return Promise.resolve() },
     }),
     keys: () => Promise.resolve([...stores.keys()]),
@@ -42,7 +50,15 @@ function load(cacheName: string, initial: Record<string, Map<string, string>>) {
   }
   const fetch = (req: { url: string }) => (hanging ? new Promise(() => undefined) : online ? Promise.resolve({ ok: true, body: `network ${new URL(req.url).pathname}`, clone() { return this } }) : Promise.reject(new TypeError('offline')))
   const Response = { error: () => ({ body: 'error' }) }
-  runInNewContext(serviceWorkerSource(cacheName, '/slide-check/', ['/slide-check/', '/slide-check/index.html']), { self, caches, fetch, Response, URL, Promise, setTimeout: (fn: () => void, ms: number) => { timers.push(ms); if (hanging) fn() } })
+  class Request {
+    readonly url: string
+    readonly cache: string | undefined
+    constructor(url: string, init?: { cache?: string }) {
+      this.url = url
+      this.cache = init?.cache
+    }
+  }
+  runInNewContext(serviceWorkerSource(cacheName, '/slide-check/', ['/slide-check/', '/slide-check/index.html']), { self, caches, fetch, Response, Request, URL, Promise, setTimeout: (fn: () => void, ms: number) => { timers.push(ms); if (hanging) fn() } })
   const fire = async (type: string, event: Record<string, unknown> = {}): Promise<unknown> => {
     let pending: Promise<unknown> = Promise.resolve()
     let response: Promise<unknown> | undefined
@@ -50,7 +66,7 @@ function load(cacheName: string, initial: Record<string, Map<string, string>>) {
     await pending
     return response === undefined ? undefined : await response
   }
-  return { fire, stores, timers, setOnline: (on: boolean) => { online = on }, setHanging: (on: boolean) => { hanging = on }, state: () => ({ skipped, claimed }) }
+  return { fire, stores, timers, setOnline: (on: boolean) => { online = on }, setHanging: (on: boolean) => { hanging = on }, state: () => ({ skipped, claimed }), precacheModes }
 }
 
 describe('the generated service worker', () => {
@@ -63,6 +79,14 @@ describe('the generated service worker', () => {
     await sw.fire('activate')
     expect(sw.state().claimed).toBe(true)
     expect([...sw.stores.keys()]).toEqual(['slide-check-new'])
+  })
+
+  it('saves a new version from the server, not from the browser HTTP cache, so the saved page and its files match', async () => {
+    // GitHub Pages lets browsers keep files for ten minutes; a saved index.html from the HTTP cache
+    // could name the old version's files, which are deleted when the new version takes over.
+    const sw = load('slide-check-new', {})
+    await sw.fire('install')
+    expect(sw.precacheModes).toEqual(['reload', 'reload'])
   })
 
   it('loads the page from the network when online and from the saved copy when offline', async () => {
