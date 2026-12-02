@@ -224,7 +224,7 @@ function readingOrder(facts: SlideFacts): Finding[] {
     text: line.text,
     measured: `Read ${ordinal((line.readPosition ?? 0) + 1)} of ${String(readCount)}, after ${String(before.length)} line${before.length === 1 ? '' : 's'} below it in the same column`,
     detail: `A screen reader follows ${source}.`,
-    fix: `Move "${quote(line.text)}" before "${quote(before[0]?.text ?? '')}" in the slide's reading order (in PowerPoint, the Reading Order pane), or, on a slide with no tags, cut and paste the text boxes in the order they should be read. Then export the PDF again.`,
+    fix: `Move "${quote(line.text)}" before "${quote(before[0]?.text ?? '')}" in the slide's reading order (in PowerPoint, the Reading Order pane), then export the PDF again.`,
     estimate: false,
   }))
 }
