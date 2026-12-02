@@ -118,6 +118,7 @@ describe('reading order rule', () => {
     expect(late[0]?.before.map((l) => l.text)).toEqual(['One', 'Two'])
     const report = checkSlide(slide(lines), none, DEFAULT_SETTINGS)
     expect(report.findings.find((f) => f.check === 'reading-order')?.measured).toBe('Read 3rd of 3, after 2 lines below it in the same column')
+    expect(report.findings.find((f) => f.check === 'reading-order')?.detail).toMatch(/^A screen reader follows the order the text is written in the file \(this page has no tags\)\./)
     expect(report.notes).toContain('A screen reader gets this slide\'s text in this order: 1. "One" 2. "Two" 3. "Title"')
   })
 
@@ -142,7 +143,8 @@ describe('image and picture checks', () => {
   const picture: SlideImage = { box: { x0: 40, y0: 180, x1: 920, y1: 356 }, status: 'undescribed', alt: null, emptyAlt: false, inTag: true }
 
   it('explains why an image has no text alternative', () => {
-    expect(checkSlide(slide([], [picture]), none, DEFAULT_SETTINGS).findings[0]?.measured).toMatch(/no tags/)
+    // Tags are read per page, and a deck can have tags on some pages only, so the wording is about the page.
+    expect(checkSlide(slide([], [picture]), none, DEFAULT_SETTINGS).findings[0]?.measured).toBe('This page has no structure tags, so no image on it can carry a text alternative')
     expect(checkSlide(slide([], [{ ...picture, emptyAlt: true }], { tagged: true }), none, DEFAULT_SETTINGS).findings[0]?.measured).toMatch(/empty \/Alt/)
     expect(checkSlide(slide([], [picture], { tagged: true }), none, DEFAULT_SETTINGS).findings[0]?.measured).toBe('This image is inside a tag with no /Alt text')
     expect(checkSlide(slide([], [{ ...picture, inTag: false }], { tagged: true }), none, DEFAULT_SETTINGS).findings[0]?.measured).toMatch(/^This image is outside the tags/)

@@ -147,7 +147,7 @@ function imageFinding(image: SlideImage, tagged: boolean): Finding {
   let measured: string
   let detail: string
   if (!tagged) {
-    measured = 'This PDF has no tags, so no image in it can carry a text alternative'
+    measured = 'This page has no structure tags, so no image on it can carry a text alternative'
     detail = `A screen reader user hears nothing, or only "image", here. ${IMAGE_ADVICE}`
   } else if (!image.inTag) {
     measured = 'This image is outside the tags: it has no /Alt text and is not marked as decoration'
@@ -161,7 +161,7 @@ function imageFinding(image: SlideImage, tagged: boolean): Finding {
 
 function readingOrder(facts: SlideFacts): Finding[] {
   const readCount = facts.lines.filter((l) => l.readPosition !== null).length
-  const source = facts.tagged ? 'the tag order' : 'the order the text is written in the file (this PDF has no tags)'
+  const source = facts.tagged ? 'the tag order' : 'the order the text is written in the file (this page has no tags)'
   return readLate(facts.lines).map(({ line, before }) => ({
     check: 'reading-order' as const,
     box: line.box,
