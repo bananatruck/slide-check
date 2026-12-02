@@ -192,6 +192,17 @@ try {
     return download.suggestedFilename()
   })
 
+  await test('the downloaded text version has no axe-core violations', async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Download as web page/ }).click()])
+    const html = readFileSync(await download.path(), 'utf8')
+    const doc = await browser.newPage()
+    await doc.setContent(html)
+    const violations = await axe(doc)
+    await doc.close()
+    assert(violations.length === 0, violations.join(', '))
+    return 'none'
+  })
+
   await test('accessible sample: no findings and no deck-level barriers', async () => {
     await loadSample(page, 'Accessible sample deck')
     const status = (await page.getByRole('status').textContent()) ?? ''
