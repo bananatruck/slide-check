@@ -46,8 +46,8 @@ describe('companion slide', () => {
       line(2, '• Ice', { x0: 60, y0: 460, x1: 300, y1: 490 }),
     ],
     images: [
-      { box: { x0: 60, y0: 130, x1: 510, y1: 400 }, status: 'undescribed', alt: null, emptyAlt: false },
-      { box: { x0: 600, y0: 130, x1: 700, y1: 200 }, status: 'decorative', alt: null, emptyAlt: false },
+      { box: { x0: 60, y0: 130, x1: 510, y1: 400 }, status: 'undescribed', alt: null, emptyAlt: false, inTag: false },
+      { box: { x0: 600, y0: 130, x1: 700, y1: 200 }, status: 'decorative', alt: null, emptyAlt: false, inTag: false },
     ],
   }
 

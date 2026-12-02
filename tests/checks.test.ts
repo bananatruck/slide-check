@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkSlide, equivalentSize, isAboveInColumn, isLargeText, readLate, DEFAULT_SETTINGS } from '../src/checks.ts'
+import { checkSlide, equivalentSize, fmt, isAboveInColumn, isLargeText, readLate, DEFAULT_SETTINGS } from '../src/checks.ts'
 import { contrastRatio, type ColourSample, type Rect, type Rgb } from '../src/contrast.ts'
 import type { SlideFacts, SlideImage, TextLine } from '../src/extract.ts'
 
@@ -18,6 +18,15 @@ function measured(text: Rgb, background: Rgb, busyBackground = false): ColourSam
 const none = new Map<number, ColourSample>()
 
 describe('size rules', () => {
+  it('formats sizes with at most one decimal', () => {
+    expect([fmt(12.0035), fmt(17.65), fmt(18)]).toEqual(['12', '17.7', '18'])
+  })
+
+  it('notes text that a tagged PDF leaves outside its tags', () => {
+    const report = checkSlide(slide([line(0, 'Loose', { x0: 0, y0: 0, x1: 10, y1: 10 }, { readPosition: null })], [], { tagged: true }), none, DEFAULT_SETTINGS)
+    expect(report.notes).toContain('1 line of text is outside the tags and not marked as decoration, so a screen reader may skip it.')
+  })
+
   it('scales sizes to a 7.5 inch tall slide by the short side of the page', () => {
     expect(equivalentSize(18, { width: 960, height: 540 })).toBe(18)
     expect(equivalentSize(18, { width: 720, height: 540 })).toBe(18)
@@ -122,12 +131,13 @@ describe('reading order rule', () => {
 })
 
 describe('image and picture checks', () => {
-  const picture: SlideImage = { box: { x0: 40, y0: 180, x1: 920, y1: 356 }, status: 'undescribed', alt: null, emptyAlt: false }
+  const picture: SlideImage = { box: { x0: 40, y0: 180, x1: 920, y1: 356 }, status: 'undescribed', alt: null, emptyAlt: false, inTag: true }
 
   it('explains why an image has no text alternative', () => {
     expect(checkSlide(slide([], [picture]), none, DEFAULT_SETTINGS).findings[0]?.measured).toMatch(/no tags/)
     expect(checkSlide(slide([], [{ ...picture, emptyAlt: true }], { tagged: true }), none, DEFAULT_SETTINGS).findings[0]?.measured).toMatch(/empty \/Alt/)
-    expect(checkSlide(slide([], [picture], { tagged: true }), none, DEFAULT_SETTINGS).findings[0]?.measured).toMatch(/not inside a tag/)
+    expect(checkSlide(slide([], [picture], { tagged: true }), none, DEFAULT_SETTINGS).findings[0]?.measured).toBe('This image is inside a tag with no /Alt text')
+    expect(checkSlide(slide([], [{ ...picture, inTag: false }], { tagged: true }), none, DEFAULT_SETTINGS).findings[0]?.measured).toMatch(/^This image is outside the tags/)
   })
 
   it('reports a slide whose only content is pictures', () => {

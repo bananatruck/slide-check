@@ -47,8 +47,10 @@ export interface SlideReport {
   readonly notes: readonly string[]
 }
 
-function fmt(n: number): string {
-  return Number.isInteger(n) ? String(n) : n.toFixed(1)
+/** A number with at most one decimal, and none when it rounds to a whole number. */
+export function fmt(n: number): string {
+  const rounded = Math.round(n * 10) / 10
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
 }
 
 /** Size scaled to a standard 7.5 inch tall slide, so a big page with big text is not flagged. */
@@ -142,20 +144,22 @@ function lowContrast(facts: SlideFacts, samples: ReadonlyMap<number, ColourSampl
   return { findings, unmeasured, busy }
 }
 
+const IMAGE_ADVICE = 'Add alt text in the slide software and export a tagged PDF; mark purely decorative pictures as decorative.'
+
 function imageFinding(image: SlideImage, tagged: boolean): Finding {
-  const measured = !tagged
-    ? 'This PDF has no tags, so no image in it can carry a text alternative'
-    : image.emptyAlt
-      ? 'The tag around this image has an empty /Alt'
-      : 'This image is not inside a tag with /Alt text and is not marked as decoration'
-  return {
-    check: 'image-no-alt',
-    box: image.box,
-    text: null,
-    measured,
-    detail: 'A screen reader user hears nothing, or only "image", here. Add alt text in the slide software and export a tagged PDF; mark purely decorative pictures as decorative.',
-    estimate: false,
+  let measured: string
+  let detail: string
+  if (!tagged) {
+    measured = 'This PDF has no tags, so no image in it can carry a text alternative'
+    detail = `A screen reader user hears nothing, or only "image", here. ${IMAGE_ADVICE}`
+  } else if (!image.inTag) {
+    measured = 'This image is outside the tags: it has no /Alt text and is not marked as decoration'
+    detail = `Screen readers usually skip content outside the tags, so if this picture carries meaning, that meaning is lost. ${IMAGE_ADVICE}`
+  } else {
+    measured = image.emptyAlt ? 'The tag around this image has an empty /Alt' : 'This image is inside a tag with no /Alt text'
+    detail = `A screen reader user hears nothing, or only "image", here. ${IMAGE_ADVICE}`
   }
+  return { check: 'image-no-alt', box: image.box, text: null, measured, detail, estimate: false }
 }
 
 function readingOrder(facts: SlideFacts): Finding[] {
@@ -201,6 +205,8 @@ export function checkSlide(facts: SlideFacts, samples: ReadonlyMap<number, Colou
   for (const image of facts.images) {
     if (image.status === 'described' && image.alt !== null) notes.push(`An image has this alt text, which only a person can judge: "${quote(image.alt)}"`)
   }
+  const outside = facts.tagged ? facts.lines.filter((l) => !l.artifact && l.readPosition === null).length : 0
+  if (outside > 0) notes.push(`${String(outside)} line${outside === 1 ? ' of text is' : 's of text are'} outside the tags and not marked as decoration, so a screen reader may skip ${outside === 1 ? 'it' : 'them'}.`)
   if (findings.some((f) => f.check === 'reading-order')) {
     const sequence = facts.lines
       .filter((l) => l.readPosition !== null)

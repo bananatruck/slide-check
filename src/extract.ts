@@ -34,6 +34,8 @@ export interface SlideImage {
   readonly alt: string | null
   /** True when the image sits inside a tag whose /Alt is present but empty. */
   readonly emptyAlt: boolean
+  /** True when the image is inside tagged content (marked content with an id). */
+  readonly inTag: boolean
 }
 
 export interface SlideFacts {
@@ -312,13 +314,19 @@ export async function extractPage(page: PDFPageProxy, deps: PageDeps): Promise<S
       const box = boundsOf([apply(ctm, 0, 0), apply(ctm, 1, 0), apply(ctm, 0, 1), apply(ctm, 1, 1)].map(([x, y]) => toView(x, y)))
       if (box.x1 - box.x0 < MIN_IMAGE_SIDE || box.y1 - box.y0 < MIN_IMAGE_SIDE) return
       if (marks.some((m) => m.tag === 'Artifact')) {
-        images.push({ box, status: 'decorative', alt: null, emptyAlt: false })
+        images.push({ box, status: 'decorative', alt: null, emptyAlt: false, inTag: false })
         return
       }
       const mcid = [...marks].reverse().find((m) => m.mcid !== null)?.mcid ?? null
       const alt = struct !== null && mcid !== null ? struct.alt.get(mcid) : undefined
       const trimmed = alt?.trim() ?? ''
-      images.push({ box, status: trimmed === '' ? 'undescribed' : 'described', alt: trimmed === '' ? null : trimmed, emptyAlt: alt !== undefined && trimmed === '' })
+      images.push({
+        box,
+        status: trimmed === '' ? 'undescribed' : 'described',
+        alt: trimmed === '' ? null : trimmed,
+        emptyAlt: alt !== undefined && trimmed === '',
+        inTag: mcid !== null,
+      })
     }
   })
 
