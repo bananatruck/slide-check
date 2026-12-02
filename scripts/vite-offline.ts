@@ -1,0 +1,124 @@
+// Vite plugin: serves pdf.js's font, colour profile, CMap and WebAssembly files from this site,
+// and writes a service worker that saves the app for offline use.
+
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import type { Plugin } from 'vite'
+
+const PDFJS = join(import.meta.dirname, '..', 'node_modules', 'pdfjs-dist')
+
+/** pdf.js support files served under pdfjs/, as [served path, file on disk]. */
+export function pdfjsAssets(): [string, string][] {
+  const out: [string, string][] = []
+  for (const dir of ['standard_fonts', 'iccs', 'cmaps', 'wasm']) {
+    for (const name of readdirSync(join(PDFJS, dir)).sort()) {
+      // The JavaScript evaluator and the no-WebAssembly fallbacks are never used here.
+      if (dir === 'wasm' && (name.includes('quickjs') || name.includes('nowasm'))) continue
+      out.push([`pdfjs/${dir}/${name}`, join(PDFJS, dir, name)])
+    }
+  }
+  return out
+}
+
+function listFiles(root: string): string[] {
+  if (!existsSync(root)) return []
+  const out: string[] = []
+  const walk = (dir: string): void => {
+    for (const name of readdirSync(dir).sort()) {
+      const path = join(dir, name)
+      if (statSync(path).isDirectory()) walk(path)
+      else out.push(relative(root, path).split('\\').join('/'))
+    }
+  }
+  walk(root)
+  return out
+}
+
+/** The service worker source. CMaps are cached when first used rather than up front; they are large and only needed for some fonts. */
+export function serviceWorkerSource(cacheName: string, scope: string, precache: readonly string[]): string {
+  return `// Generated at build time by scripts/vite-offline.ts.
+const CACHE = ${JSON.stringify(cacheName)}
+const SCOPE = ${JSON.stringify(scope)}
+const PRECACHE = ${JSON.stringify(precache)}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()))
+})
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith('slide-check-') && key !== CACHE).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
+  )
+})
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request
+  if (request.method !== 'GET') return
+  const url = new URL(request.url)
+  if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE)) return
+  if (request.mode === 'navigate') {
+    // Network first for the page itself, so updates arrive; the saved copy when offline.
+    event.respondWith(fetch(request).catch(() => caches.match(SCOPE + 'index.html').then((hit) => hit || Response.error())))
+    return
+  }
+  event.respondWith(
+    caches.match(request).then((hit) => hit || fetch(request).then((response) => {
+      if (response.ok) {
+        const copy = response.clone()
+        caches.open(CACHE).then((cache) => cache.put(request, copy))
+      }
+      return response
+    })),
+  )
+})
+`
+}
+
+export function offline(): Plugin {
+  let base = '/'
+  let publicDir = ''
+  return {
+    name: 'slide-check-offline',
+    enforce: 'post',
+    configResolved(config) {
+      base = config.base
+      publicDir = config.publicDir
+    },
+    configureServer(server) {
+      const served = new Map(pdfjsAssets().map(([path, file]) => [`${base}${path}`, file]))
+      server.middlewares.use((req, res, next) => {
+        const file = served.get((req.url ?? '').split('?')[0] ?? '')
+        if (file === undefined) {
+          next()
+          return
+        }
+        res.setHeader('Content-Type', file.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream')
+        res.end(readFileSync(file))
+      })
+    },
+    generateBundle(_options, bundle) {
+      const hash = createHash('sha256')
+      for (const [path, file] of pdfjsAssets()) {
+        const source = readFileSync(file)
+        this.emitFile({ type: 'asset', fileName: path, source })
+        hash.update(path).update(source)
+      }
+      const precache = new Set<string>([base])
+      for (const [fileName, output] of Object.entries(bundle).sort(([a], [b]) => a.localeCompare(b))) {
+        hash.update(fileName).update(output.type === 'chunk' ? output.code : output.source)
+        if (fileName.endsWith('.map')) continue
+        precache.add(`${base}${fileName}`)
+      }
+      for (const [path] of pdfjsAssets()) if (!path.startsWith('pdfjs/cmaps/')) precache.add(`${base}${path}`)
+      for (const file of listFiles(publicDir)) {
+        precache.add(`${base}${file}`)
+        hash.update(file).update(readFileSync(join(publicDir, file)))
+      }
+      const cacheName = `slide-check-${hash.digest('hex').slice(0, 16)}`
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: serviceWorkerSource(cacheName, base, [...precache]) })
+    },
+  }
+}
