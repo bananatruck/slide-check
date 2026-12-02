@@ -31,7 +31,19 @@ describe('size rules', () => {
     expect(equivalentSize(18, { width: 960, height: 540 })).toBe(18)
     expect(equivalentSize(18, { width: 720, height: 540 })).toBe(18)
     expect(equivalentSize(20, { width: 1920, height: 1080 })).toBe(10)
-    expect(equivalentSize(20, { width: 612, height: 792 })).toBeCloseTo(17.65, 2)
+  })
+
+  it('judges a portrait page as a printed handout at its real size, not as a slide', () => {
+    // A portrait US Letter page used to be scaled by its width as if projected, so 20 pt body text
+    // counted as 17.65 pt and was flagged. A handout is read in the hand, at its real size.
+    expect(equivalentSize(20, { width: 612, height: 792 })).toBe(20)
+    const page = { width: 612, height: 792 }
+    const body = checkSlide(slide([line(0, 'Body', { x0: 60, y0: 200, x1: 300, y1: 214 }, { size: 12 })], [], page), none, DEFAULT_SETTINGS)
+    expect(body.findings).toHaveLength(0)
+    expect(body.notes).toContain('This page is portrait, so it is judged as a printed handout: text at its real size, with a minimum of 12 pt instead of the slide minimum.')
+    const footnote = checkSlide(slide([line(0, 'Footnote', { x0: 60, y0: 700, x1: 300, y1: 709 }, { size: 9 })], [], page), none, DEFAULT_SETTINGS).findings[0]
+    expect(footnote?.measured).toBe('9 pt on a portrait page, judged as a printed handout; the minimum for handouts is 12 pt')
+    expect(footnote?.fix).toMatch(/^Make this text at least 12 pt\. Clear print guidance for printed documents asks for at least 12 pt/)
   })
 
   it('follows the WCAG large text thresholds', () => {

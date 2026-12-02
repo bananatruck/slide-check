@@ -24,7 +24,7 @@ A deck of your own whose fonts need a character map (CMap, used mostly by Chines
 
 | Check | Measured from | Rule |
 |---|---|---|
-| Text too small | The size of every text line in the PDF's text layer, scaled to a standard 7.5 inch tall slide | Below the minimum in Settings (default 18 pt, a common rule of thumb for projected slides) |
+| Text too small | The size of every text line in the PDF's text layer, scaled to a standard 7.5 inch tall slide | Below the minimum in Settings (default 18 pt, a common rule of thumb for projected slides). A portrait page is judged as a printed handout instead: real size, at least 12 pt, the minimum in clear print guidance |
 | Low contrast | The slide rendered in the browser; the text colour and the background colour behind each line are read from the pixels | WCAG 2 contrast ratio: at least 4.5:1, or 3:1 for large text (18 pt, or 14 pt bold) |
 | Image with no text alternative | Every image drawn on the slide (the PDF operator list), checked against the PDF's structure tags | Needs `/Alt` text on its tag, or an Artifact mark that says it is decoration |
 | Reading order out of place | The order a screen reader gets (the tag order, or the order text is written in the file when there are no tags) against where each line sits | A line read after a line below it in the same column |
@@ -102,7 +102,7 @@ Known gaps in the code, each found by reading or testing it, not yet fixed:
 - **Pictures inside annotations.** The image walk in `src/extract.ts` follows the page's own transforms but not the placement pdf.js gives annotation appearances, such as stamps, so a picture drawn by an annotation can be missed or boxed in the wrong place.
 - **Work on the main thread.** pdf.js parses the file in its worker, but drawing each slide onto a canvas, reading its pixels and grouping the colours behind each line run on the page's main thread, one slide at a time. It has not been timed on an old phone.
 - **Very large files.** There is no size limit: a deck is read into memory whole before it is checked.
-- **Pages that are not slides.** Sizes are scaled by the page's short side to a 7.5 inch tall slide, so a portrait handout page is judged as if it were a slide.
+- **Pages that are not slides.** A portrait page is judged as a printed handout, at its real size against 12 pt. A landscape page that is really a document, not a slide, is still judged as a slide.
 - **Offline character maps.** See the size section: a deck needing a character map that was never used online may not open offline.
 - **Real decks and real screen readers.** See Status.
 

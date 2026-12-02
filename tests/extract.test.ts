@@ -46,12 +46,14 @@ describe('text size on pages with unusual settings', () => {
     expect(equivalentSize(page.lines[0]?.size ?? 0, page)).toBe(24)
   })
 
-  it('reads the size on a rotated page, and scales it by the short side of the page as shown', async () => {
+  it('reads the size on a rotated page, and judges it by its shape as shown', async () => {
     const page = await facts('/Rotate 90', HELLO)
     expect([page.width, page.height]).toEqual([270, 480])
     expect(page.lines.map((l) => [l.text, l.size])).toEqual([['Hello world', 12]])
-    // Shown upright the page is 270 points wide and 480 tall; its short side stands for 7.5 inches.
-    expect(equivalentSize(12, page)).toBe(24)
+    // Unrotated, the 480 by 270 page is a slide and its short side stands for 7.5 inches (24 pt).
+    // Shown upright it is 270 wide and 480 tall, a portrait page read at its real size.
+    expect(equivalentSize(12, { width: 480, height: 270 })).toBe(24)
+    expect(equivalentSize(12, page)).toBe(12)
   })
 
   it('multiplies the font size by the text matrix and by the transform it is drawn under', async () => {

@@ -55,8 +55,20 @@ export function fmt(n: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
 }
 
-/** Size scaled to a standard 7.5 inch tall slide, so a big page with big text is not flagged. */
+/** Smallest text size on a printed handout page, in real points (clear print guidance asks for 12 to 14 pt). */
+export const HANDOUT_MIN_SIZE = 12
+
+/** A page taller than it is wide is a handout or a document page read in the hand, not a projected slide. */
+export function isHandout(facts: Pick<SlideFacts, 'width' | 'height'>): boolean {
+  return facts.height > facts.width
+}
+
+/**
+ * Size scaled to a standard 7.5 inch tall slide, so a big page with big text is not flagged.
+ * A portrait handout page is not scaled: it is read at its real size.
+ */
 export function equivalentSize(size: number, facts: Pick<SlideFacts, 'width' | 'height'>): number {
+  if (isHandout(facts)) return size
   const shortSide = Math.min(facts.width, facts.height)
   return shortSide > 0 ? (size * STANDARD_SLIDE_HEIGHT) / shortSide : size
 }
@@ -109,10 +121,23 @@ export function isPainted(line: TextLine, samples: ReadonlyMap<number, ColourSam
 
 function smallText(facts: SlideFacts, settings: Settings, samples: ReadonlyMap<number, ColourSample>): Finding[] {
   const standard = Math.abs(Math.min(facts.width, facts.height) - STANDARD_SLIDE_HEIGHT) < 0.5
+  const handout = isHandout(facts)
+  const minimum = handout ? HANDOUT_MIN_SIZE : settings.minSize
   return facts.lines.flatMap((line) => {
     if (!isPainted(line, samples)) return []
     const equivalent = equivalentSize(line.size, facts)
-    if (equivalent >= settings.minSize - 0.05) return []
+    if (equivalent >= minimum - 0.05) return []
+    if (handout) {
+      return [{
+        check: 'small-text' as const,
+        box: line.box,
+        text: line.text,
+        measured: `${fmt(line.size)} pt on a portrait page, judged as a printed handout; the minimum for handouts is ${fmt(HANDOUT_MIN_SIZE)} pt`,
+        detail: 'Hard to read on paper for many readers, and on a phone.',
+        fix: `Make this text at least ${fmt(HANDOUT_MIN_SIZE)} pt. Clear print guidance for printed documents asks for at least 12 pt, and 14 pt is better; or move the text to a separate page of notes.`,
+        estimate: false,
+      }]
+    }
     const measured = standard
       ? `${fmt(line.size)} pt; the minimum set is ${fmt(settings.minSize)} pt`
       : `${fmt(line.size)} pt on this page size, like ${fmt(equivalent)} pt on a 7.5 inch tall slide; the minimum set is ${fmt(settings.minSize)} pt`
@@ -251,6 +276,7 @@ export function checkSlide(facts: SlideFacts, samples: ReadonlyMap<number, Colou
   if (hidden > 0) notes.push(`${hidden === 1 ? '1 line of text is' : `${String(hidden)} lines of text are`} in the file but not visible on the slide (zero size, or no ink in the rendered pixels, as in the hidden text layer of scanned slides), so ${hidden === 1 ? 'its' : 'their'} size and contrast were not judged.`)
   if (contrast.unmeasured > 0) notes.push(`Contrast could not be measured for ${String(contrast.unmeasured)} line${contrast.unmeasured === 1 ? '' : 's'}.`)
   if (contrast.busy > 0) notes.push(`${String(contrast.busy)} line${contrast.busy === 1 ? ' sits' : 's sit'} on a picture, a gradient or more than one colour; ${contrast.busy === 1 ? 'its' : 'their'} contrast is the lowest found along the line.`)
+  if (isHandout(facts) && facts.lines.length > 0) notes.push(`This page is portrait, so it is judged as a printed handout: text at its real size, with a minimum of ${fmt(HANDOUT_MIN_SIZE)} pt instead of the slide minimum.`)
   if (facts.lines.length === 0 && facts.images.length === 0) notes.push('This slide has no text and no pictures.')
   return { facts, findings, notes }
 }

@@ -33,7 +33,7 @@ After: the teacher drops the same PDF into Slide Check and sees, for every slide
 
 The five checks:
 
-- Text too small: each line's size from the PDF text layer, scaled to a 7.5 inch tall slide, against a minimum the user sets (default 18 pt).
+- Text too small: each line's size from the PDF text layer, scaled to a 7.5 inch tall slide, against a minimum the user sets (default 18 pt); a portrait handout page is judged at its real size against 12 pt.
 - Low contrast: the slide is rendered in the browser, the text and background colours of each line are read from the pixels, and the ratio is computed with the WCAG 2 formula (4.5:1, or 3:1 for large text). This is labelled as an estimate.
 - Image with no text alternative: every image drawn on the slide, checked against the PDF's tags for alt text or a decoration mark.
 - Reading order out of place: a line a screen reader reaches after a line below it in the same column, with the full order a screen reader gets.
