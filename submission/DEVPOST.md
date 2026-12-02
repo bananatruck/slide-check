@@ -42,7 +42,7 @@ The five checks:
 The file as a whole is also checked for tags, a document language, a title, and whether any slide has a text layer at all (a scanned deck, or one whose text was turned into pictures or outlines, is said to be one rather than passed).
 The text version, as HTML or plain text, has one heading per slide, the reading order repaired, bullets as real lists, and every picture with its alt text or a note that it has none.
 
-It serves two of the challenge's starting points: Understand and Interact (a readable version of the deck for screen reader users, and a list of what to fix), and Connect (the file never leaves the device, and after the first visit the page works with no network).
+It serves two of the challenge's starting points: Understand and Interact (a readable version of the deck for screen reader users, and a list of what to fix), and Connect (the file never leaves the device, and after the first visit the page and both samples work with no network).
 
 ## How we built it
 
@@ -50,7 +50,7 @@ It serves two of the challenge's starting points: Understand and Interact (a rea
 - pdf.js gives the text layer with marked content ids, the structure tree and the operator list. From these the app builds text lines with their box, size and weight, the order a screen reader gets them in, and every image with its position and the tag around it.
 - Contrast: the page is rendered to a canvas at about 2000 pixels wide. Inside each line's box, the most common colour is the background, and among the other common colours the one that contrasts most with it is the text, which is the solid core of the glyphs rather than their blended edges.
 - The sample decks are written by a small PDF writer in the repository, byte for byte reproducible, with planted problems.
-- A service worker saves the app, pdf.js's fonts and decoders, and both samples for offline use.
+- A service worker saves the app, pdf.js's fonts and decoders, and both samples for offline use. Character maps for Chinese, Japanese and Korean fonts are saved only once a deck has needed them, so such a deck may not open offline before that.
 - The page follows its own rules: native labelled controls, a skip link, visible focus, a status line for progress, light and dark high-contrast themes, and a one-column layout at 390 pixels wide.
 - 58 Vitest tests, including extraction from both sample decks and from a tagged PDF printed by Chromium, and a 15-check browser test of the production build in headless Chromium: the planted findings from real pixels, keyboard-only use, axe-core in light and dark themes, phone width, the download, no request to another origin, and offline use.
 

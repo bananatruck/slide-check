@@ -7,7 +7,8 @@ Every finding shows the slide, a numbered box where the problem is, and the meas
 It also builds a plain text version of the deck, one heading per slide, that a screen reader handles well and that can be saved and read offline.
 
 The PDF never leaves the browser tab: there is no server, no upload, no account and no analytics.
-After the first visit the page works with no network at all.
+After the first visit the page and both sample decks work with no network at all.
+A deck of your own whose fonts need a character map (CMap, used mostly by Chinese, Japanese and Korean fonts) that no earlier deck needed while online may not open offline; character maps are saved the first time they are used, not up front, to keep the first visit small.
 
 - Live site: https://bananatruck.github.io/slide-check/ (published by the Pages workflow in this repository)
 - Two made-up sample decks are built in, so it can be tried without a file of your own.
