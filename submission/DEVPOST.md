@@ -4,7 +4,7 @@ Project name: Slide Check
 
 Tagline: Drop in a lecture slide PDF and see, slide by slide, what a student with low vision or a screen reader cannot read, measured, never guessed.
 
-Video: VIDEO_URL_PENDING
+Video: https://youtu.be/GU-5YdsfdvA (recorded on 2026-12-01, before the how-to-fix advice and the author section were added; a new recording is made and will replace it)
 
 Try it out:
 
