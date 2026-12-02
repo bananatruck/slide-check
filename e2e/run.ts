@@ -182,6 +182,14 @@ try {
     return `${shown} / ${all}`
   })
 
+  let shownFixes = -1
+  await test('every finding on screen says how to fix it', async () => {
+    const findings = await page.locator('li.finding').count()
+    shownFixes = await page.locator('li.finding p.fix').filter({ hasText: /^How to fix it: \S/ }).count()
+    assert(findings > 0 && shownFixes === findings, `${String(shownFixes)} of ${String(findings)} findings say how to fix them`)
+    return `${String(shownFixes)} of ${String(findings)}`
+  })
+
   await test('the text version downloads with the repaired reading order', async () => {
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Download as web page/ }).click()])
     const path = await download.path()
@@ -189,6 +197,8 @@ try {
     assert(download.suggestedFilename() === 'water-cycle-with-problems-text-version.html', download.suggestedFilename())
     assert(html.includes('<h2 dir="auto">Slide 2: Three stages</h2>'), 'slide 2 heading missing')
     assert(html.includes('Picture with no text alternative in the file.'), 'picture marker missing')
+    assert(html.includes('For the author: barriers found and how to fix them'), 'author section missing')
+    assert((html.match(/<strong>How to fix it:<\/strong>/g) ?? []).length === shownFixes, `${String(shownFixes)} findings on screen, advice in the download does not match`)
     return download.suggestedFilename()
   })
 

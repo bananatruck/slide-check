@@ -29,7 +29,7 @@ The teacher rarely knows, because the slides look fine on their own screen.
 ## What it does
 
 Before: a student opens the course PDF; the screen reader reads the bullet points before the slide title, says nothing about the chart, and goes silent on the quiz slide, and the grey title is unreadable from the back of the room.
-After: the teacher drops the same PDF into Slide Check and sees, for every slide, a numbered list of barriers with the measured value of each, boxed on a picture of the slide; the student gets a text version of the deck that reads in order and says where a picture has no description.
+After: the teacher drops the same PDF into Slide Check and sees, for every slide, a numbered list of barriers with the measured value of each and how to fix it, boxed on a picture of the slide; the student gets a text version of the deck that reads in order and says where a picture has no description.
 
 The five checks:
 
@@ -40,7 +40,7 @@ The five checks:
 - Text only in a picture: a slide with pictures and no text layer at all.
 
 The file as a whole is also checked for tags, a document language, a title, and whether any slide has a text layer at all (a scanned deck, or one whose text was turned into pictures or outlines, is said to be one rather than passed).
-The text version, as HTML or plain text, has one heading per slide, the reading order repaired, bullets as real lists, and every picture with its alt text or a note that it has none.
+The text version, as HTML or plain text, has one heading per slide, the reading order repaired, bullets as real lists, and every picture with its alt text or a note that it has none. It ends with a section for the deck's author that repeats each barrier and how to fix it.
 
 It serves two of the challenge's starting points: Understand and Interact (a readable version of the deck for screen reader users, and a list of what to fix), and Connect (the file never leaves the device, and after the first visit the page and both samples work with no network).
 

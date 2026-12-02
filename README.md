@@ -3,8 +3,8 @@
 Find the slides your students cannot read, before the lecture.
 
 Slide Check is a web page that takes a lecture slide deck saved as PDF and lists, slide by slide, the reading barriers it puts up: text too small to read when projected or on a phone, low contrast, pictures with no text alternative, a reading order that scrambles for a screen reader, and slides whose words exist only as a picture.
-Every finding shows the slide, a numbered box where the problem is, and the measured value.
-It also builds a plain text version of the deck, one heading per slide, that a screen reader handles well and that can be saved and read offline.
+Every finding shows the slide, a numbered box where the problem is, the measured value, and how to fix it: the size or ratio to reach, which way to change the colours, or where alt text and reading order are set.
+It also builds a plain text version of the deck, one heading per slide, that a screen reader handles well and that can be saved and read offline; it ends with a section for the deck's author that repeats each finding and how to fix it.
 
 The PDF never leaves the browser tab: there is no server, no upload, no account and no analytics.
 After the first visit the page and both sample decks work with no network at all.
@@ -62,7 +62,7 @@ pnpm size         # size of dist/: the scripts, and what the first visit saves f
 ```
 
 The browser test needs a Chromium: set `CHROMIUM_PATH` to one, or run `pnpm exec playwright-core install chromium` first.
-It checks the planted findings from real rendered pixels, keyboard-only use (including that focus stays put when a file cannot be read), that each finding's number is read out, axe-core in light and dark colour schemes, the 390 pixel layout, the text version download and its axe-core result, that a file dropped during a check is named rather than lost, that no request goes to another origin, and that the page works offline after the first load.
+It checks the planted findings from real rendered pixels, keyboard-only use (including that focus stays put when a file cannot be read), that each finding's number is read out, axe-core in light and dark colour schemes, the 390 pixel layout, that every finding says how to fix it and the download carries the same advice, the text version download and its axe-core result, that a file dropped during a check is named rather than lost, that no request goes to another origin, and that the page works offline after the first load.
 
 `pnpm samples` rewrites the two sample decks in `public/samples/` from `scripts/lib/decks.ts`; a test fails if the committed files differ from what the generator writes.
 `scripts/make-chromium-fixture.ts` writes `tests/fixtures/chromium-slides.pdf`, a tagged PDF printed by Chromium from made-up HTML slides, so the extractor is also tested against a real PDF producer with embedded subset fonts.
@@ -72,8 +72,8 @@ It checks the planted findings from real rendered pixels, keyboard-only use (inc
 
 1. `src/extract.ts` reads each page with pdf.js: the text layer (with marked content ids), the structure tree, and the operator list. It groups text into lines with their box, size, weight and the position a screen reader reads them in, and lists every image with the transform it is drawn under and the tag around it.
 2. `src/render.ts` renders the page to a canvas at about 2000 pixels on its long side. For each line, `src/contrast.ts` groups the pixels in the middle half of its box by colour (the top and bottom quarters, where an underline, a rule or the next line can sit, are left out); the most common colour is the background, and among the other common colours the one with the highest contrast to it is the text colour, which is the solid core of the glyphs rather than their blended edges. When no colour covers half the box, the same is done in pieces about two band heights wide, the text colour is the one most pieces agree on, and the lowest ratio of any piece is reported. The ratio is the WCAG 2 formula.
-3. `src/checks.ts` turns those measurements into findings, each with its measured value, and `src/deck.ts` adds the file-level ones.
-4. `src/companion.ts` builds the text version as HTML (headings, paragraphs, lists, pictures with their alt text) and as plain text, escaping everything taken from the PDF.
+3. `src/checks.ts` turns those measurements into findings, each with its measured value and how to fix it, and `src/deck.ts` adds the file-level ones.
+4. `src/companion.ts` builds the text version as HTML (headings, paragraphs, lists, pictures with their alt text) and as plain text, escaping everything taken from the PDF, with the findings and their fixes in a closing section for the author.
 5. `scripts/vite-offline.ts` serves pdf.js's fonts, colour profile, CMaps and WebAssembly decoders from the site itself, and writes a service worker that saves the app and both samples for offline use. The page itself comes from the network when it answers within 4 seconds, and from the saved copy when offline or when the network hangs. CMaps, which only some fonts need, are saved the first time they are used.
 
 Standard PDF fonts are rendered from the fonts shipped with pdf.js rather than system fonts, so the pixels measured are the same on every machine.

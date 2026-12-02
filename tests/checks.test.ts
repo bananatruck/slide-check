@@ -181,3 +181,43 @@ describe('image and picture checks', () => {
     expect(checkSlide(slide([], [{ ...picture, status: 'decorative' }]), none, DEFAULT_SETTINGS).findings).toEqual([])
   })
 })
+
+describe('how to fix each kind of finding', () => {
+  const box = { x0: 60, y0: 200, x1: 300, y1: 230 }
+
+  it('gives the minimum size, on this page size too, and where the minimum comes from', () => {
+    const standard = checkSlide(slide([line(0, 'Footnote', box, { size: 11 })]), none, DEFAULT_SETTINGS).findings[0]
+    expect(standard?.fix).toBe('Make this text at least 18 pt. That is the minimum set under Settings (18 pt by default, a common rule of thumb for text projected in a room); or move the text to the speaker notes or a handout.')
+    const wide = checkSlide(slide([line(0, 'Tiny', box, { size: 24 })], [], { width: 1920, height: 1080 }), none, DEFAULT_SETTINGS).findings[0]
+    expect(wide?.fix).toMatch(/^Make this text at least 36 pt on this page size \(18 pt on a 7\.5 inch tall slide\)\./)
+  })
+
+  it('gives the measured ratio, the minimum, and which way to change the colours', () => {
+    const dark = checkSlide(slide([line(0, 'Pale', box, { size: 16 })]), new Map([[0, measured([0x99, 0x99, 0x99], [255, 255, 255])]]), { minSize: 12 }).findings[0]
+    expect(dark?.fix).toBe('This text measures 2.84:1 and needs at least 4.5:1. Make the text darker or the background lighter until the ratio is at least 4.5:1, and check again. Text of 18 pt or more, or 14 pt bold, needs only 3:1.')
+    const light = checkSlide(slide([line(0, 'Pale on dark', box, { size: 30 })]), new Map([[0, measured([0x66, 0x66, 0x66], [0x22, 0x22, 0x22])]]), DEFAULT_SETTINGS).findings[0]
+    expect(light?.fix).toBe('This text measures 2.77:1 and needs at least 3:1. Make the text lighter or the background darker until the ratio is at least 3:1, and check again.')
+  })
+
+  it('says how to add alt text and that the PDF must keep its tags', () => {
+    const picture: SlideImage = { box, status: 'undescribed', alt: null, emptyAlt: false, inTag: false }
+    const fix = checkSlide(slide([], [picture]), none, DEFAULT_SETTINGS).findings.find((f) => f.check === 'image-no-alt')?.fix ?? ''
+    expect(fix).toMatch(/right-click the picture/)
+    expect(fix).toMatch(/decorative/)
+    expect(fix).toMatch(/exported with tags/)
+  })
+
+  it('names the line to move for reading order, and says to retype words that are only a picture', () => {
+    const lines = [line(0, 'Point one', { x0: 60, y0: 150, x1: 600, y1: 180 }), line(1, 'Title', { x0: 60, y0: 54, x1: 300, y1: 98 }, { size: 40 })]
+    const order = checkSlide(slide(lines), none, DEFAULT_SETTINGS).findings.find((f) => f.check === 'reading-order')
+    expect(order?.fix).toMatch(/^Move "Title" before "Point one" in the slide's reading order/)
+    const picture: SlideImage = { box, status: 'described', alt: 'x', emptyAlt: false, inTag: true }
+    const words = checkSlide(slide([], [picture]), none, DEFAULT_SETTINGS).findings.find((f) => f.check === 'text-in-picture')
+    expect(words?.fix).toMatch(/^Type the words as real text/)
+  })
+
+  it('gives every finding advice that is not empty', () => {
+    const report = checkSlide(slide([line(0, 'Small', box, { size: 8 })]), new Map([[0, measured([200, 200, 200], [255, 255, 255])]]), DEFAULT_SETTINGS)
+    for (const f of report.findings) expect(f.fix.length).toBeGreaterThan(20)
+  })
+})

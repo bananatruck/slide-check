@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { buildCompanion, companionHtml, companionOrder, companionSlide, companionText, type Companion } from '../src/companion.ts'
+import type { Finding } from '../src/checks.ts'
+import { buildCompanion, companionHtml, companionOrder, companionSlide, companionText, type AuthorFixes, type Companion } from '../src/companion.ts'
 import type { Rect } from '../src/contrast.ts'
 import type { SlideFacts, TextLine } from '../src/extract.ts'
 import { analyseFile, samplePath } from './helpers/node-pdf.ts'
@@ -126,5 +127,31 @@ describe('companion documents for the sample decks', () => {
     const html = companionHtml(hostile, 'a<b>.pdf')
     expect(html).not.toMatch(/<script>|<img|<b>|" onload/)
     expect(html).toContain('&lt;img src=x&gt;')
+  })
+})
+
+describe('the author section of the text version', () => {
+  const companion: Companion = { title: 'Deck', language: 'en', slides: [{ number: 1, title: 'Title', blocks: [], reordered: false }] }
+  const finding: Finding = { check: 'low-contrast', box: null, text: 'Pale <words>', measured: '2.84:1, text #999999 on #ffffff; normal text needs 4.5:1', detail: 'Estimated.', fix: 'Make the text darker or the background lighter until the ratio is at least 4.5:1.', estimate: true }
+  const fixes: AuthorFixes = { deck: [{ name: 'No tags', detail: 'Export with tags.' }], slides: [{ number: 1, findings: [] }, { number: 2, findings: [finding] }] }
+
+  it('lists every finding with its measured value and how to fix it, after the slides, in the HTML version', () => {
+    const html = companionHtml(companion, 'deck.pdf', fixes)
+    expect(html.indexOf('For the author: barriers found and how to fix them')).toBeGreaterThan(html.indexOf('Slide 1: Title'))
+    expect(html).toContain('<h3>The deck as a whole</h3>\n<ul>\n<li><strong>No tags:</strong> Export with tags.</li>\n</ul>')
+    expect(html).toContain('<h3>Slide 2</h3>')
+    expect(html).not.toContain('<h3>Slide 1</h3>')
+    expect(html).toContain('<strong>Low contrast</strong>: &quot;Pale &lt;words&gt;&quot;')
+    expect(html).toContain('<p><strong>How to fix it:</strong> Make the text darker or the background lighter until the ratio is at least 4.5:1.</p>')
+  })
+
+  it('carries the same advice in the plain text version', () => {
+    const text = companionText(companion, 'deck.pdf', fixes)
+    expect(text).toContain('For the author: barriers found and how to fix them\n\nThe deck as a whole\n- No tags: Export with tags.\n\nSlide 2\n1. Low contrast: "Pale <words>"\n   Measured: 2.84:1, text #999999 on #ffffff; normal text needs 4.5:1\n   How to fix it: Make the text darker or the background lighter until the ratio is at least 4.5:1.\n')
+  })
+
+  it('says so when nothing was found, and leaves the section out when no results are given', () => {
+    expect(companionText(companion, 'deck.pdf', { deck: [], slides: [{ number: 1, findings: [] }] })).toContain('For the author: barriers found and how to fix them\n\nThese checks found no barriers in this deck.\n')
+    expect(companionText(companion, 'deck.pdf')).not.toContain('For the author')
   })
 })
