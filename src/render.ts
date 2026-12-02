@@ -65,6 +65,35 @@ export function shrink(rendered: Rendered): Rendered {
   return { canvas, scale: rendered.scale * ratio }
 }
 
+export interface Placed {
+  readonly x: number
+  readonly y: number
+  readonly w: number
+  readonly h: number
+}
+
+/**
+ * Where a numbered badge goes so that it covers no badge already placed: at the wanted spot if it
+ * is free, else the nearest free spot along the same row (right first, then left), else the same
+ * search on the rows below. Every badge stays inside the picture, so every number can be read.
+ */
+export function placeBadge(placed: readonly Placed[], x: number, y: number, w: number, h: number, width: number, height: number): { x: number; y: number } {
+  const gap = 4
+  const free = (bx: number, by: number): boolean => !placed.some((p) => bx < p.x + p.w && p.x < bx + w && by < p.y + p.h && p.y < by + h)
+  const maxX = Math.max(0, width - w)
+  const maxY = Math.max(0, height - h)
+  const startX = Math.max(0, Math.min(maxX, x))
+  for (let by = Math.max(0, Math.min(maxY, y)); by <= maxY; by += h + gap) {
+    for (let step = 0; step * (w + gap) <= maxX; step += 1) {
+      const right = startX + step * (w + gap)
+      if (right <= maxX && free(right, by)) return { x: right, y: by }
+      const left = startX - step * (w + gap)
+      if (left >= 0 && free(left, by)) return { x: left, y: by }
+    }
+  }
+  return { x: startX, y: Math.max(0, Math.min(maxY, y)) }
+}
+
 /** The thumbnail as a PNG data URL, with a numbered box for every finding that has a place. */
 export function thumbnail(rendered: Rendered, findings: readonly Finding[]): string {
   const { canvas: source, scale } = rendered
@@ -95,10 +124,7 @@ export function thumbnail(rendered: Rendered, findings: readonly Finding[]): str
     const label = String(index + 1)
     ctx.font = 'bold 26px system-ui, sans-serif'
     const badge = Math.max(BADGE_H, ctx.measureText(label).width + 14)
-    let bx = Math.max(0, Math.min(canvas.width - badge, x - 3))
-    const by = y - BADGE_H < 0 ? Math.max(0, y + 3) : y - BADGE_H
-    // Badges for findings on the same spot sit side by side instead of on top of each other.
-    while (placed.some((p) => bx < p.x + p.w && p.x < bx + badge && by < p.y + p.h && p.y < by + BADGE_H) && bx + badge * 2 < canvas.width) bx += badge + 4
+    const { x: bx, y: by } = placeBadge(placed, x - 3, y - BADGE_H < 0 ? Math.max(0, y + 3) : y - BADGE_H, badge, BADGE_H, canvas.width, canvas.height)
     placed.push({ x: bx, y: by, w: badge, h: BADGE_H })
     ctx.fillStyle = '#000000'
     ctx.fillRect(bx, by, badge, BADGE_H)
