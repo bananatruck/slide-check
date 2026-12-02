@@ -103,11 +103,11 @@ describe('contrast check', () => {
       new Map<number, ColourSample>([[0, measured([200, 200, 200], [255, 255, 255], true)], [1, { kind: 'no-ink', background: [255, 255, 255] }]]),
       DEFAULT_SETTINGS,
     )
-    expect(report.findings[0]?.detail).toMatch(/picture or gradient/)
+    expect(report.findings[0]?.detail).toMatch(/picture, a gradient or more than one colour/)
     // The ratio moves along a line on a busy background, so it is not given to two decimals.
-    expect(report.findings[0]?.measured).toBe('about 1.6:1 against the most common background colour, text #c8c8c8 on #ffffff; large text needs 3:1')
+    expect(report.findings[0]?.measured).toBe('about 1.6:1 where the line has the least contrast, text #c8c8c8 on #ffffff; large text needs 3:1')
     expect(report.notes.some((n) => n.startsWith('1 line of text is in the file but not visible on the slide'))).toBe(true)
-    expect(report.notes.some((n) => n.startsWith('1 line sits on a picture or gradient'))).toBe(true)
+    expect(report.notes.some((n) => n.startsWith('1 line sits on a picture, a gradient or more than one colour'))).toBe(true)
   })
 })
 

@@ -137,9 +137,9 @@ function lowContrast(facts: SlideFacts, samples: ReadonlyMap<number, ColourSampl
     const needed = large ? 3 : 4.5
     if (sample.ratio >= needed) continue
     // Rounded down, so a ratio that fails is never shown as the threshold it fails (4.497 as 4.50).
-    // On a busy background the ratio varies along the line, so it gets one decimal and "about".
+    // On a busy background the ratio varies along the line, so it gets one decimal and "about", and is the lowest found.
     const value = sample.busyBackground
-      ? `about ${(Math.floor(sample.ratio * 10) / 10).toFixed(1)}:1 against the most common background colour`
+      ? `about ${(Math.floor(sample.ratio * 10) / 10).toFixed(1)}:1 where the line has the least contrast`
       : `${(Math.floor(sample.ratio * 100) / 100).toFixed(2)}:1`
     findings.push({
       check: 'low-contrast',
@@ -147,7 +147,7 @@ function lowContrast(facts: SlideFacts, samples: ReadonlyMap<number, ColourSampl
       text: line.text,
       measured: `${value}, text ${hex(sample.text)} on ${hex(sample.background)}; ${large ? 'large' : 'normal'} text needs ${fmt(needed)}:1`,
       detail: sample.busyBackground
-        ? 'Estimated from the rendered slide. The background behind this text is a picture or gradient, so the ratio varies along the line; this is the ratio against its most common colour.'
+        ? 'Estimated from the rendered slide. The background behind this text is a picture, a gradient or more than one colour, so the ratio varies along the line; this is the lowest found.'
         : 'Estimated from the rendered slide by the WCAG 2 formula. Use a darker text colour or a lighter background (or the reverse).',
       estimate: true,
       colours: { text: sample.text, background: sample.background },
@@ -232,7 +232,7 @@ export function checkSlide(facts: SlideFacts, samples: ReadonlyMap<number, Colou
   const hidden = facts.lines.filter((l) => !isPainted(l, samples)).length
   if (hidden > 0) notes.push(`${hidden === 1 ? '1 line of text is' : `${String(hidden)} lines of text are`} in the file but not visible on the slide (zero size, or no ink in the rendered pixels, as in the hidden text layer of scanned slides), so ${hidden === 1 ? 'its' : 'their'} size and contrast were not judged.`)
   if (contrast.unmeasured > 0) notes.push(`Contrast could not be measured for ${String(contrast.unmeasured)} line${contrast.unmeasured === 1 ? '' : 's'}.`)
-  if (contrast.busy > 0) notes.push(`${String(contrast.busy)} line${contrast.busy === 1 ? ' sits' : 's sit'} on a picture or gradient; ${contrast.busy === 1 ? 'its' : 'their'} contrast is measured against the most common background colour only.`)
+  if (contrast.busy > 0) notes.push(`${String(contrast.busy)} line${contrast.busy === 1 ? ' sits' : 's sit'} on a picture, a gradient or more than one colour; ${contrast.busy === 1 ? 'its' : 'their'} contrast is the lowest found along the line.`)
   if (facts.lines.length === 0 && facts.images.length === 0) notes.push('This slide has no text and no pictures.')
   return { facts, findings, notes }
 }

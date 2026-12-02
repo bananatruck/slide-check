@@ -48,7 +48,7 @@ It serves two of the challenge's starting points: Understand and Interact (a rea
 
 - TypeScript and pdf.js, as a static site on GitHub Pages; there is no server.
 - pdf.js gives the text layer with marked content ids, the structure tree and the operator list. From these the app builds text lines with their box, size and weight, the order a screen reader gets them in, and every image with its position and the tag around it.
-- Contrast: the page is rendered to a canvas at about 2000 pixels wide. Inside each line's box, the most common colour is the background, and among the other common colours the one that contrasts most with it is the text, which is the solid core of the glyphs rather than their blended edges.
+- Contrast: the page is rendered to a canvas at about 2000 pixels wide. Inside each line's box, the most common colour is the background, and among the other common colours the one that contrasts most with it is the text, which is the solid core of the glyphs rather than their blended edges. When the background is a picture, a gradient or two colours, the line is read in pieces and the lowest ratio is reported.
 - The sample decks are written by a small PDF writer in the repository, byte for byte reproducible, with planted problems.
 - A service worker saves the app, pdf.js's fonts and decoders, and both samples for offline use. Character maps for Chinese, Japanese and Korean fonts are saved only once a deck has needed them, so such a deck may not open offline before that.
 - The page follows its own rules: native labelled controls, a skip link, visible focus, a status line for progress, light and dark high-contrast themes, and a one-column layout at 390 pixels wide.
