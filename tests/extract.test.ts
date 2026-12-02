@@ -44,4 +44,19 @@ describe('text size on pages with unusual settings', () => {
     expect(page.lines.map((l) => [l.text, l.size])).toEqual([['Hello world', 24]])
     expect(equivalentSize(page.lines[0]?.size ?? 0, page)).toBe(24)
   })
+
+  it('reads the size on a rotated page, and scales it by the short side of the page as shown', async () => {
+    const page = await facts('/Rotate 90', HELLO)
+    expect([page.width, page.height]).toEqual([270, 480])
+    expect(page.lines.map((l) => [l.text, l.size])).toEqual([['Hello world', 12]])
+    // Shown upright the page is 270 points wide and 480 tall; its short side stands for 7.5 inches.
+    expect(equivalentSize(12, page)).toBe(24)
+  })
+
+  it('multiplies the font size by the text matrix and by the transform it is drawn under', async () => {
+    const byTextMatrix = await facts('', 'BT /F1 6 Tf 2 0 0 2 40 200 Tm (Scaled by Tm) Tj ET')
+    const byTransform = await facts('', 'q 3 0 0 3 0 0 cm BT /F1 4 Tf 10 60 Td (Scaled by cm) Tj ET Q')
+    expect(byTextMatrix.lines.map((l) => [l.text, l.size])).toEqual([['Scaled by Tm', 12]])
+    expect(byTransform.lines.map((l) => [l.text, l.size])).toEqual([['Scaled by cm', 12]])
+  })
 })
