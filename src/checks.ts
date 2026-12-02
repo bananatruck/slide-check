@@ -64,10 +64,6 @@ export function isLargeText(equivalent: number, bold: boolean): boolean {
   return equivalent >= 18 || (bold && equivalent >= 14)
 }
 
-function quote(text: string): string {
-  return text.length > 80 ? `${text.slice(0, 77)}...` : text
-}
-
 function ordinal(n: number): string {
   const tens = n % 100
   if (tens >= 11 && tens <= 13) return `${String(n)}th`
@@ -203,7 +199,8 @@ export function checkSlide(facts: SlideFacts, samples: ReadonlyMap<number, Colou
   ]
   const notes: string[] = []
   for (const image of facts.images) {
-    if (image.status === 'described' && image.alt !== null) notes.push(`An image has this alt text, which only a person can judge: "${quote(image.alt)}"`)
+    // The whole alt text is shown: a person can only judge what they can read in full.
+    if (image.status === 'described' && image.alt !== null) notes.push(`An image has this alt text, which only a person can judge: "${image.alt}"`)
   }
   const outside = facts.tagged ? facts.lines.filter((l) => !l.artifact && l.readPosition === null).length : 0
   if (outside > 0) notes.push(`${String(outside)} line${outside === 1 ? ' of text is' : 's of text are'} outside the tags and not marked as decoration, so a screen reader may skip ${outside === 1 ? 'it' : 'them'}.`)
