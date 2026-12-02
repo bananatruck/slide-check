@@ -200,6 +200,7 @@ try {
 
   await test('a file dropped while a deck is being checked is not lost without a word', async () => {
     await page.getByRole('button', { name: 'Sample deck with problems' }).click()
+    await page.waitForFunction(() => /^(Opening|Checking)/.test(document.getElementById('status')?.textContent ?? ''), undefined, { timeout: 30_000 })
     await page.evaluate(() => {
       const data = new DataTransfer()
       data.items.add(new File(['%PDF-1.4'], 'dropped-late.pdf', { type: 'application/pdf' }))
