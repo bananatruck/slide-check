@@ -66,7 +66,7 @@ The app itself uses no AI model.
 
 ## Accomplishments that we're proud of
 
-- Every finding carries a number taken from the file or its pixels, and the one estimate is labelled as such.
+- Every finding states what was measured, with its number where it has one (a size in points, a contrast ratio, a position in the reading order, a share of the slide), and the one estimate, contrast, is labelled as such.
 - It works with the network switched off, and the browser test proves it.
 
 ## What we learned
