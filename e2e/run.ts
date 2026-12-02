@@ -170,6 +170,18 @@ try {
     return `${String(small.length)} lines under 30 pt on slide 2`
   })
 
+  await test('the filter for slides with findings says what it shows', async () => {
+    await page.getByLabel('Show only slides with findings').check()
+    const shown = (await page.getByRole('status').textContent()) ?? ''
+    const visible = await page.locator('section.slide:not([hidden])').count()
+    await page.getByLabel('Show only slides with findings').uncheck()
+    const all = (await page.getByRole('status').textContent()) ?? ''
+    assert(visible === 4, `${String(visible)} slides visible`)
+    assert(shown === 'Showing the 4 slides with findings, of 5.', shown)
+    assert(all === 'Showing all 5 slides.', all)
+    return `${shown} / ${all}`
+  })
+
   await test('the text version downloads with the repaired reading order', async () => {
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Download as web page/ }).click()])
     const path = await download.path()

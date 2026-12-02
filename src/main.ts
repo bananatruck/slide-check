@@ -266,7 +266,12 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-sample]
 minSize.addEventListener('change', () => {
   if (current !== null) show()
 })
-onlyProblems.addEventListener('change', applyFilter)
+onlyProblems.addEventListener('change', () => {
+  applyFilter()
+  const slides = slidesEl.querySelectorAll<HTMLElement>('section.slide')
+  const shown = [...slides].filter((section) => !section.hidden).length
+  status.textContent = onlyProblems.checked ? `Showing the ${plural(shown, 'slide')} with findings, of ${String(slides.length)}.` : `Showing all ${plural(slides.length, 'slide')}.`
+})
 
 document.addEventListener('dragover', (event) => {
   event.preventDefault()
