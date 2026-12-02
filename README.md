@@ -42,6 +42,7 @@ Where a finding has a value that is estimated rather than read exactly from the 
 - **Contrast is an estimate.** It is measured on pixels rendered in the browser. Anti-aliasing, very thin fonts, gradients and photos all move the number. When no single colour covers half of a line's box (a picture, a gradient, or a line that runs off a coloured banner), the line is read in pieces and the finding gives the lowest ratio found along it, marked "about". Very thin or light fonts can read lower than they are, because their strokes are only partly covered by whole pixels. Text hidden under another object, or invisible text (as in scanned slides with a hidden text layer), is measured against whatever is drawn on top, and lines where no text colour stands out, or with a size of zero, are listed in a note as not visible, and neither their size nor their contrast is judged.
 - **Projected size depends on the room.** The size check uses one stated rule that the user can change.
 - **Reading order.** The rule catches a line read after a line below it in the same column, such as a title read last. It does not judge the order of separate columns or of text boxes that sit side by side.
+- **Hyphenated words in the text version.** A word split by a hyphen at the end of a line is joined again when the next line in the same column starts with a lower-case letter. A compound split at its own hyphen, such as "run-" and "off", loses its hyphen.
 - **Repaired order in the text version.** The text version keeps the file's order except that a line above another line in the same column comes first. Slides where this changed the order are marked in the text version.
 - It reports problems; it does not fix the PDF. Fixes belong in the original slides, then a fresh export.
 - It reads PDF only. Export PowerPoint, Keynote or Google Slides decks to PDF first, with the option for accessibility tags turned on where there is one.
@@ -99,7 +100,6 @@ Known gaps in the code, each found by reading or testing it, not yet fixed:
 
 - **Vertical text.** `itemBox` in `src/extract.ts` lays every text run out horizontally, so a run of vertical text (as in some Japanese slides) gets a box of the wrong shape, and its contrast is sampled in the wrong place.
 - **Pictures inside annotations.** The image walk in `src/extract.ts` follows the page's own transforms but not the placement pdf.js gives annotation appearances, such as stamps, so a picture drawn by an annotation can be missed or boxed in the wrong place.
-- **Hyphenated words.** A word split by a hyphen at the end of a line stays split in the text version (`src/companion.ts`).
 - **Work on the main thread.** pdf.js parses the file in its worker, but drawing each slide onto a canvas, reading its pixels and grouping the colours behind each line run on the page's main thread, one slide at a time. It has not been timed on an old phone.
 - **Very large files.** There is no size limit: a deck is read into memory whole before it is checked.
 - **Pages that are not slides.** Sizes are scaled by the page's short side to a 7.5 inch tall slide, so a portrait handout page is judged as if it were a slide.

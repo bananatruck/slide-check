@@ -33,6 +33,12 @@ export interface AuthorFixes {
 const AUTHOR_HEADING = 'For the author: barriers found and how to fix them'
 const NOTHING_FOUND = 'These checks found no barriers in this deck.'
 
+// A word split across two lines: a lower-case letter and a hyphen end one line, and the next line in
+// the same column starts with a lower-case letter. A compound split at its own hyphen ("run-" and
+// "off") loses the hyphen this way; that is rarer in slide text than a word broken by hyphenation.
+const SPLIT_END = /\p{Ll}-$/u
+const SPLIT_START = /^\p{Ll}/u
+
 const BULLET = /^[-•▪●◦–*]\s+/
 
 /**
@@ -75,12 +81,24 @@ export function companionSlide(facts: SlideFacts): CompanionSlide {
   // The title is the first line among those with the largest size.
   const largest = Math.max(0, ...ordered.map((l) => l.size))
   const titleLine = ordered.find((l) => l.size === largest) ?? null
-  const blocks: Block[] = ordered
-    .filter((l) => l !== titleLine)
-    .map((l) => ({ kind: 'line', text: l.text.replace(BULLET, ''), bullet: BULLET.test(l.text) }) as const)
+  // Each block keeps the first line it came from, for placing pictures.
+  const rest: TextLine[] = []
+  const blocks: Block[] = []
+  for (const l of ordered) {
+    if (l === titleLine) continue
+    const bullet = BULLET.test(l.text)
+    const text = l.text.replace(BULLET, '')
+    const previous = blocks[blocks.length - 1]
+    const previousLine = rest[rest.length - 1]
+    if (!bullet && previous?.kind === 'line' && previousLine !== undefined && SPLIT_END.test(previous.text) && SPLIT_START.test(text) && overlapsColumn(previousLine.box, l.box)) {
+      blocks[blocks.length - 1] = { ...previous, text: previous.text.slice(0, -1) + text }
+      continue
+    }
+    rest.push(l)
+    blocks.push({ kind: 'line', text, bullet })
+  }
 
   // Pictures go before the first remaining line that starts below the picture's top in its column.
-  const rest = ordered.filter((l) => l !== titleLine)
   const pictures = facts.images.filter((i) => i.status !== 'decorative')
   const inserts = pictures.map((image) => {
     const at = rest.findIndex((l) => l.box.y0 >= image.box.y0 && overlapsColumn(l.box, image.box))

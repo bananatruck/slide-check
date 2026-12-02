@@ -74,6 +74,29 @@ describe('companion slide', () => {
     ])
     expect(slide.reordered).toBe(false)
   })
+
+  it('joins a word split by a hyphen at the end of a line, and keeps hyphens that are not at a line break', () => {
+    const box = (y: number): Rect => ({ x0: 60, y0: y, x1: 600, y1: y + 30 })
+    const slide = companionSlide({
+      ...facts,
+      images: [],
+      lines: [
+        line(0, 'Title', { x0: 60, y0: 20, x1: 300, y1: 60 }, { size: 40 }),
+        line(1, 'Water returns to the sea by evapo-', box(100)),
+        line(2, 'ration and run-off.', box(140)),
+        line(3, 'Clouds form over the Pacific-', box(200)),
+        line(4, 'Ocean in the north-', box(240)),
+        line(5, '- Rain', box(280)),
+      ],
+    })
+    expect(slide.blocks).toEqual([
+      { kind: 'line', text: 'Water returns to the sea by evaporation and run-off.', bullet: false },
+      // A capital after the hyphen is a name, not the rest of a split word; a bullet starts a new item.
+      { kind: 'line', text: 'Clouds form over the Pacific-', bullet: false },
+      { kind: 'line', text: 'Ocean in the north-', bullet: false },
+      { kind: 'line', text: 'Rain', bullet: true },
+    ])
+  })
 })
 
 describe('companion documents for the sample decks', () => {
