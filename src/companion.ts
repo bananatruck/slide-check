@@ -146,7 +146,7 @@ function authorHtml(fixes: AuthorFixes): string {
     parts.push(`<h3>Slide ${String(slide.number)}</h3>\n<ol>`)
     for (const f of slide.findings) {
       const quoted = f.text === null ? '' : `: ${escapeHtml(`"${f.text}"`)}`
-      parts.push(`<li>\n<p dir="auto"><strong>${CHECK_NAMES[f.check]}</strong>${quoted}</p>\n<p><strong>Measured:</strong> ${escapeHtml(f.measured)}</p>\n<p><strong>How to fix it:</strong> ${escapeHtml(f.fix)}</p>\n</li>`)
+      parts.push(`<li>\n<p dir="auto"><strong>${CHECK_NAMES[f.check]}</strong>${f.estimate ? ' (estimate)' : ''}${quoted}</p>\n<p><strong>Measured:</strong> ${escapeHtml(f.measured)}</p>\n<p><strong>How to fix it:</strong> ${escapeHtml(f.fix)}</p>\n</li>`)
     }
     parts.push('</ol>')
   }
@@ -165,7 +165,7 @@ function authorText(fixes: AuthorFixes): string[] {
   for (const slide of slides) {
     out.push('', `Slide ${String(slide.number)}`)
     slide.findings.forEach((f, i) => {
-      out.push(`${String(i + 1)}. ${CHECK_NAMES[f.check]}${f.text === null ? '' : `: "${f.text}"`}`, `   Measured: ${f.measured}`, `   How to fix it: ${f.fix}`)
+      out.push(`${String(i + 1)}. ${CHECK_NAMES[f.check]}${f.estimate ? ' (estimate)' : ''}${f.text === null ? '' : `: "${f.text}"`}`, `   Measured: ${f.measured}`, `   How to fix it: ${f.fix}`)
     })
   }
   return out

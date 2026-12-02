@@ -164,13 +164,14 @@ describe('the author section of the text version', () => {
     expect(html).toContain('<h3>The deck as a whole</h3>\n<ul>\n<li><strong>No tags:</strong> Export with tags.</li>\n</ul>')
     expect(html).toContain('<h3>Slide 2</h3>')
     expect(html).not.toContain('<h3>Slide 1</h3>')
-    expect(html).toContain('<strong>Low contrast</strong>: &quot;Pale &lt;words&gt;&quot;')
+    // Contrast is an estimate on the page, and stays labelled as one in the download.
+    expect(html).toContain('<strong>Low contrast</strong> (estimate): &quot;Pale &lt;words&gt;&quot;')
     expect(html).toContain('<p><strong>How to fix it:</strong> Make the text darker or the background lighter until the ratio is at least 4.5:1.</p>')
   })
 
   it('carries the same advice in the plain text version', () => {
     const text = companionText(companion, 'deck.pdf', fixes)
-    expect(text).toContain('For the author: barriers found and how to fix them\n\nThe deck as a whole\n- No tags: Export with tags.\n\nSlide 2\n1. Low contrast: "Pale <words>"\n   Measured: 2.84:1, text #999999 on #ffffff; normal text needs 4.5:1\n   How to fix it: Make the text darker or the background lighter until the ratio is at least 4.5:1.\n')
+    expect(text).toContain('For the author: barriers found and how to fix them\n\nThe deck as a whole\n- No tags: Export with tags.\n\nSlide 2\n1. Low contrast (estimate): "Pale <words>"\n   Measured: 2.84:1, text #999999 on #ffffff; normal text needs 4.5:1\n   How to fix it: Make the text darker or the background lighter until the ratio is at least 4.5:1.\n')
   })
 
   it('says so when nothing was found, and leaves the section out when no results are given', () => {
