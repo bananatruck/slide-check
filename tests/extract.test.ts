@@ -64,6 +64,37 @@ describe('text size on pages with unusual settings', () => {
   })
 })
 
+describe('pictures drawn by annotations', () => {
+  it('boxes a picture in a stamp annotation where the annotation sits on the page', async () => {
+    // A stamp at x 300 to 400 and y 100 to 200 whose appearance draws a picture over its whole 50 by 50 box.
+    const form = 'q 50 0 0 50 0 0 cm /Im1 Do Q'
+    const bytes = onePage('/Annots [6 0 R]', HELLO, '', [
+      '<< /Type /Annot /Subtype /Stamp /Rect [300 100 400 200] /F 4 /AP << /N 7 0 R >> >>',
+      `<< /Type /XObject /Subtype /Form /BBox [0 0 50 50] /Resources << /XObject << /Im1 8 0 R >> >> /Length ${String(form.length)} >>\nstream\n${form}\nendstream`,
+      '<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>\nstream\nA\nendstream',
+    ])
+    const { doc, close } = await openPdf(bytes)
+    const page = await extractPage(await doc.getPage(1), { ops: OPS, fontNameOf: () => null })
+    await close()
+    // The page is 270 points tall, so y 100 to 200 is 70 to 170 from the top.
+    expect(page.images.map((i) => i.box)).toEqual([{ x0: 300, y0: 70, x1: 400, y1: 170 }])
+  })
+
+  it('applies the appearance form matrix before the placement on the page', async () => {
+    // The same picture, with a form /Matrix that shifts it by 10: the picture still fills the stamp.
+    const form = 'q 50 0 0 50 0 0 cm /Im1 Do Q'
+    const bytes = onePage('/Annots [6 0 R]', HELLO, '', [
+      '<< /Type /Annot /Subtype /Stamp /Rect [300 100 400 200] /F 4 /AP << /N 7 0 R >> >>',
+      `<< /Type /XObject /Subtype /Form /BBox [0 0 50 50] /Matrix [1 0 0 1 10 10] /Resources << /XObject << /Im1 8 0 R >> >> /Length ${String(form.length)} >>\nstream\n${form}\nendstream`,
+      '<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>\nstream\nA\nendstream',
+    ])
+    const { doc, close } = await openPdf(bytes)
+    const page = await extractPage(await doc.getPage(1), { ops: OPS, fontNameOf: () => null })
+    await close()
+    expect(page.images.map((i) => i.box)).toEqual([{ x0: 300, y0: 70, x1: 400, y1: 170 }])
+  })
+})
+
 describe('deck facts', () => {
   it('reads the title from the XMP metadata when the Info dictionary has none', async () => {
     const xmp = '<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title><rdf:Alt><rdf:li xml:lang="x-default">Made-up lesson in XMP</rdf:li></rdf:Alt></dc:title></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>'

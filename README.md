@@ -99,7 +99,6 @@ Not yet tried on real lecture decks exported from PowerPoint, Keynote or Google 
 Known gaps in the code, each found by reading or testing it, not yet fixed:
 
 - **Vertical text.** `itemBox` in `src/extract.ts` lays every text run out horizontally, so a run of vertical text (as in some Japanese slides) gets a box of the wrong shape, and its contrast is sampled in the wrong place.
-- **Pictures inside annotations.** The image walk in `src/extract.ts` follows the page's own transforms but not the placement pdf.js gives annotation appearances, such as stamps, so a picture drawn by an annotation can be missed or boxed in the wrong place.
 - **Work on the main thread.** pdf.js parses the file in its worker, but drawing each slide onto a canvas, reading its pixels and grouping the colours behind each line run on the page's main thread, one slide at a time. It has not been timed on an old phone.
 - **Very large files.** A deck is read into memory whole before it is checked, so files over 200 MB are turned away with a message before they are read. How large a deck a given phone can check below that limit has not been measured.
 - **Pages that are not slides.** A portrait page is judged as a printed handout, at its real size against 12 pt. A landscape page that is really a document, not a slide, is still judged as a slide.

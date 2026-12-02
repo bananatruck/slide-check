@@ -309,6 +309,15 @@ export async function extractPage(page: PDFPageProxy, deps: PageDeps): Promise<S
       const m = asMatrix(args?.[0])
       if (m !== null) ctm = multiply(m, ctm)
     } else if (fn === ops.paintFormXObjectEnd) ctm = ctmStack.pop() ?? IDENTITY
+    else if (fn === ops.beginAnnotation) {
+      // An annotation's appearance is drawn from the page's base transform, not from wherever the
+      // page content left it: first its form matrix, then the transform that maps its box onto its
+      // rectangle on the page (pdf.js passes [id, rect, transform, matrix, ...]).
+      ctmStack.push(ctm)
+      const placement = asMatrix(args?.[2])
+      const matrix = asMatrix(args?.[3])
+      ctm = multiply(matrix ?? IDENTITY, placement ?? IDENTITY)
+    } else if (fn === ops.endAnnotation) ctm = ctmStack.pop() ?? IDENTITY
     else if (fn === ops.beginMarkedContent) marks.push({ tag: tagName(args?.[0]), mcid: null })
     else if (fn === ops.beginMarkedContentProps) {
       const mcid = args?.[1]
