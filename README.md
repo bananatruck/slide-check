@@ -91,7 +91,7 @@ The service worker saves all of it, with pdf.js's fonts and decoders and both sa
 ## Status
 
 Working prototype, built in one session.
-Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 99 tests in 12 files and `pnpm e2e` runs 21 browser checks, all passing.
+Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 102 tests in 12 files and `pnpm e2e` runs 21 browser checks, all passing.
 Not yet tried on real lecture decks exported from PowerPoint, Keynote or Google Slides; the samples are synthetic and the third test file is printed by Chromium.
 
 ## What still needs work
@@ -101,6 +101,7 @@ Known gaps in the code, each found by reading or testing it, not yet fixed:
 - **Work on the main thread.** pdf.js parses the file in its worker, but drawing each slide onto a canvas, reading its pixels and grouping the colours behind each line run on the page's main thread, one slide at a time. It has not been timed on an old phone.
 - **Very large files.** A deck is read into memory whole before it is checked, so files over 200 MB are turned away with a message before they are read. How large a deck a given phone can check below that limit has not been measured.
 - **Pages that are not slides.** A portrait page is judged as a printed handout, at its real size against 12 pt. A landscape page that is really a document, not a slide, is still judged as a slide.
+- **Vertical text with its own glyph placement.** A vertical run is boxed as a column centred on the pen, the PDF default; a font that sets its own vertical metrics (/W2 or /DW2) may be boxed a little off.
 - **Offline character maps.** See the size section: a deck needing a character map that was never used online may not open offline.
 - **Real decks and real screen readers.** See Status.
 
