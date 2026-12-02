@@ -58,6 +58,7 @@ pnpm lint         # ESLint with type information
 pnpm typecheck
 pnpm build        # static site in dist/, for a server at /slide-check/
 pnpm e2e          # browser test of dist/ in headless Chromium
+pnpm size         # size of dist/: the scripts, and what the first visit saves for offline use
 ```
 
 The browser test needs a Chromium: set `CHROMIUM_PATH` to one, or run `pnpm exec playwright-core install chromium` first.
@@ -79,6 +80,12 @@ Standard PDF fonts are rendered from the fonts shipped with pdf.js rather than s
 
 The page follows what it checks: native controls with labels, a skip link, visible focus, a polite status line for progress, focus moved to the results when they are ready, light and dark colour schemes with high contrast, and a single-column layout at phone width.
 It has been checked with axe-core and keyboard-only use in headless Chromium. It has not been tried with a real screen reader yet.
+
+## Size, for slow connections and old phones
+
+Measured with `pnpm build && pnpm size`:
+the app script is 472.3 kB (142.6 kB gzipped), the pdf.js worker is 1271.9 kB (379.2 kB gzipped), and the first visit saves 35 files, 3023.2 kB, for offline use (1246.8 kB if every file is sent gzipped).
+The service worker saves all of it, with pdf.js's fonts and decoders and both sample decks, during the first visit; character maps are left out until a deck needs them.
 
 ## Status
 

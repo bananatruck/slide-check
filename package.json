@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "samples": "node scripts/make-samples.ts",
-    "e2e": "node e2e/run.ts"
+    "e2e": "node e2e/run.ts",
+    "size": "node scripts/report-size.ts"
   },
   "dependencies": {
     "pdfjs-dist": "6.5.438"
