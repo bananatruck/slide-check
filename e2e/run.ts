@@ -1,0 +1,232 @@
+// Browser test of the production build in headless Chromium.
+// Usage: pnpm build && pnpm e2e
+// Chromium: set CHROMIUM_PATH, or install one with `pnpm exec playwright-core install chromium`.
+
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { chromium, type Page } from 'playwright-core'
+import { serveDist } from './serve.ts'
+
+const require = createRequire(import.meta.url)
+const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')
+
+interface Result {
+  name: string
+  ok: boolean
+  detail: string
+}
+const results: Result[] = []
+
+async function test(name: string, body: () => Promise<string | undefined>): Promise<void> {
+  try {
+    const detail = (await body()) ?? ''
+    results.push({ name, ok: true, detail })
+  } catch (error) {
+    results.push({ name, ok: false, detail: error instanceof Error ? error.message : String(error) })
+  }
+}
+
+function assert(condition: boolean, message: string): asserts condition {
+  if (!condition) throw new Error(message)
+}
+
+const SAMPLES: Record<string, string> = {
+  'Sample deck with problems': 'water-cycle-with-problems.pdf',
+  'Accessible sample deck': 'water-cycle-accessible.pdf',
+}
+
+async function loadSample(page: Page, label: string): Promise<void> {
+  await page.getByRole('button', { name: label }).click()
+  const file = SAMPLES[label] ?? ''
+  await page.waitForFunction(
+    (name) => document.getElementById('status')?.textContent.startsWith('Done.') === true && document.getElementById('results-heading')?.textContent === `Results for ${name}`,
+    file,
+    { timeout: 60_000 },
+  )
+}
+
+async function findingsOf(page: Page, slide: number): Promise<string[]> {
+  return page.locator(`#slide-${String(slide)} .finding`).evaluateAll((items) =>
+    items.map((li) => [li.querySelector('strong')?.textContent ?? '', li.querySelector('.quote')?.textContent ?? '', li.querySelector('.measured')?.textContent ?? ''].join(' | ')),
+  )
+}
+
+async function axe(page: Page): Promise<string[]> {
+  await page.addScriptTag({ content: axeSource })
+  return page.evaluate(async () => {
+    const run = (window as unknown as { axe: { run: (ctx: Document, opts: object) => Promise<{ violations: { id: string; nodes: unknown[] }[] }> } }).axe.run
+    const result = await run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] } })
+    return result.violations.map((v) => `${v.id} (${String(v.nodes.length)})`)
+  })
+}
+
+const server = await serveDist()
+const url = `${server.origin}/slide-check/`
+const browser = await chromium.launch(process.env.CHROMIUM_PATH === undefined ? {} : { executablePath: process.env.CHROMIUM_PATH })
+
+try {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true })
+  const page = await context.newPage()
+  const foreign: string[] = []
+  page.on('request', (request) => {
+    const origin = new URL(request.url()).origin
+    if (!request.url().startsWith('data:') && !request.url().startsWith('blob:') && origin !== server.origin) foreign.push(request.url())
+  })
+  const consoleErrors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text())
+  })
+  await page.goto(url)
+
+  await test('start page has no axe-core violations', async () => {
+    const violations = await axe(page)
+    assert(violations.length === 0, violations.join(', '))
+    return 'none'
+  })
+
+  await test('every control is reachable with the Tab key, in order', async () => {
+    await page.reload()
+    const seen: string[] = []
+    for (let i = 0; i < 12; i += 1) {
+      await page.keyboard.press('Tab')
+      seen.push(await page.evaluate(() => {
+        const el = document.activeElement
+        if (el === null) return ''
+        return `${el.tagName.toLowerCase()}:${(el.getAttribute('id') ?? el.textContent).trim().slice(0, 40)}`
+      }))
+    }
+    const expected = ['a:Skip to main content', 'input:file-input', 'button:Sample deck with problems', 'button:Accessible sample deck', 'summary:Settings']
+    for (const [index, item] of expected.entries()) assert(seen[index] === item, `focus ${String(index + 1)} was ${seen[index] ?? 'nothing'}, expected ${item}; saw ${seen.join(' > ')}`)
+    return seen.slice(0, 5).join(' > ')
+  })
+
+  await test('the problem sample can be run with the keyboard alone and focus moves to the results', async () => {
+    await page.reload()
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await page.getByRole('status').filter({ hasText: /^Done\./ }).waitFor({ timeout: 60_000 })
+    const focused = await page.evaluate(() => document.activeElement?.id)
+    assert(focused === 'results-heading', `focus is on ${String(focused)}`)
+    return (await page.getByRole('status').textContent()) ?? ''
+  })
+
+  await test('problem sample: contrast measured from rendered pixels', async () => {
+    const s1 = await findingsOf(page, 1)
+    const s3 = await findingsOf(page, 3)
+    const s5 = await findingsOf(page, 5)
+    const title = s1.find((f) => f.startsWith('Low contrast | "The Water Cycle"'))
+    assert(title !== undefined, `slide 1: ${s1.join(' / ')}`)
+    assert(title.includes('2.07:1, text #b4b4b4 on #ffffff; large text needs 3:1'), title)
+    const band = s3.find((f) => f.startsWith('Low contrast | "Oceans hold almost all of it"'))
+    assert(band !== undefined, `slide 3: ${s3.join(' / ')}`)
+    assert(band.includes('text #ffffff on #f5d000'), band)
+    assert(s5.length === 0, `slide 5 should be clear: ${s5.join(' / ')}`)
+    return `${title} ; ${band}`
+  })
+
+  await test('problem sample: every planted problem is listed on its slide', async () => {
+    const all: string[] = []
+    for (let n = 1; n <= 5; n += 1) all.push(`${String(n)}: ${(await findingsOf(page, n)).map((f) => f.split(' | ')[0]).join(', ')}`)
+    const expected = [
+      '1: Text too small, Low contrast',
+      '2: Text too small, Reading order out of place',
+      '3: Low contrast, Image with no text alternative',
+      '4: Image with no text alternative, Text only in a picture',
+      '5: ',
+    ]
+    assert(JSON.stringify(all) === JSON.stringify(expected), all.join(' / '))
+    const barriers = await page.locator('.barriers li strong').allTextContents()
+    assert(barriers.join('') === 'No tags: No document language: No title: ', barriers.join(''))
+    return all.join(' / ')
+  })
+
+  await test('results page has no axe-core violations', async () => {
+    const violations = await axe(page)
+    assert(violations.length === 0, violations.join(', '))
+    return 'none'
+  })
+
+  await test('the minimum size setting re-runs the checks', async () => {
+    await page.locator('summary', { hasText: 'Settings' }).click()
+    await page.getByLabel(/Smallest text size allowed/).fill('30')
+    await page.getByLabel(/Smallest text size allowed/).press('Enter')
+    await page.getByLabel(/Smallest text size allowed/).dispatchEvent('change')
+    const s2 = await findingsOf(page, 2)
+    const small = s2.filter((f) => f.startsWith('Text too small'))
+    await page.getByLabel(/Smallest text size allowed/).fill('18')
+    await page.getByLabel(/Smallest text size allowed/).dispatchEvent('change')
+    assert(small.length === 4, `with 30 pt, slide 2 has ${String(small.length)} small-text findings`)
+    return `${String(small.length)} lines under 30 pt on slide 2`
+  })
+
+  await test('the text version downloads with the repaired reading order', async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Download as web page/ }).click()])
+    const path = await download.path()
+    const html = readFileSync(path, 'utf8')
+    assert(download.suggestedFilename() === 'water-cycle-with-problems-text-version.html', download.suggestedFilename())
+    assert(html.includes('<h2>Slide 2: Three stages</h2>'), 'slide 2 heading missing')
+    assert(html.includes('Picture with no text alternative in the file.'), 'picture marker missing')
+    return download.suggestedFilename()
+  })
+
+  await test('accessible sample: no findings and no deck-level barriers', async () => {
+    await loadSample(page, 'Accessible sample deck')
+    const status = (await page.getByRole('status').textContent()) ?? ''
+    assert(status === 'Done. 0 findings on 0 of 5 slides, and 0 deck-level barriers.', status)
+    return status
+  })
+
+  await test('nothing is fetched from another origin', () => {
+    assert(foreign.length === 0, foreign.join(', '))
+    return Promise.resolve('0 requests')
+  })
+
+  await test('no console errors', () => {
+    assert(consoleErrors.length === 0, consoleErrors.join(' / '))
+    return Promise.resolve('none')
+  })
+
+  await test('at 390 pixels wide nothing scrolls sideways', async () => {
+    const phone = await browser.newPage({ viewport: { width: 390, height: 844 } })
+    await phone.goto(url)
+    await loadSample(phone, 'Sample deck with problems')
+    const width = await phone.evaluate(() => document.documentElement.scrollWidth)
+    await phone.close()
+    assert(width <= 390, `page is ${String(width)} pixels wide`)
+    return `${String(width)} px`
+  })
+
+  await test('dark colour scheme has no axe-core violations', async () => {
+    const dark = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' })
+    await dark.goto(url)
+    await loadSample(dark, 'Sample deck with problems')
+    const violations = await axe(dark)
+    await dark.close()
+    assert(violations.length === 0, violations.join(', '))
+    return 'none'
+  })
+
+  await test('works offline after the first visit', async () => {
+    const offlineContext = await browser.newContext()
+    const first = await offlineContext.newPage()
+    await first.goto(url)
+    await first.getByText('Ready to work offline').waitFor({ timeout: 30_000 })
+    await first.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 30_000 })
+    await offlineContext.setOffline(true)
+    await first.reload()
+    await loadSample(first, 'Sample deck with problems')
+    const status = (await first.getByRole('status').textContent()) ?? ''
+    await offlineContext.close()
+    return `offline: ${status}`
+  })
+} finally {
+  await browser.close()
+  await server.close()
+}
+
+for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}${r.detail === '' ? '' : `\n      ${r.detail}`}`)
+const failed = results.filter((r) => !r.ok).length
+console.log(`\n${String(results.length - failed)} passed, ${String(failed)} failed`)
+process.exitCode = failed === 0 ? 0 : 1

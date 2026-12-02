@@ -1,0 +1,52 @@
+// A static server for dist/ under /slide-check/, as GitHub Pages serves it.
+
+import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { extname, join, normalize } from 'node:path'
+
+const DIST = join(import.meta.dirname, '..', 'dist')
+const BASE = '/slide-check/'
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.css': 'text/css',
+  '.pdf': 'application/pdf',
+  '.wasm': 'application/wasm',
+  '.ttf': 'font/ttf',
+  '.png': 'image/png',
+}
+
+export async function serveDist(port = 0): Promise<{ origin: string; close: () => Promise<void> }> {
+  const server = createServer((req, res) => {
+    const path = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/')
+    if (!path.startsWith(BASE)) {
+      res.writeHead(404).end()
+      return
+    }
+    const relative = normalize(path.slice(BASE.length) || 'index.html')
+    if (relative.startsWith('..')) {
+      res.writeHead(403).end()
+      return
+    }
+    readFile(join(DIST, relative.endsWith('/') ? `${relative}index.html` : relative))
+      .then((body) => {
+        res.writeHead(200, { 'Content-Type': TYPES[extname(relative)] ?? 'application/octet-stream' }).end(body)
+      })
+      .catch(() => {
+        res.writeHead(404).end()
+      })
+  })
+  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve))
+  const { port: actual } = server.address() as AddressInfo
+  return {
+    origin: `http://127.0.0.1:${String(actual)}`,
+    close: () =>
+      new Promise((resolve) => {
+        server.close(() => {
+          resolve()
+        })
+      }),
+  }
+}
