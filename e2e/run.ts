@@ -175,7 +175,7 @@ try {
     const path = await download.path()
     const html = readFileSync(path, 'utf8')
     assert(download.suggestedFilename() === 'water-cycle-with-problems-text-version.html', download.suggestedFilename())
-    assert(html.includes('<h2>Slide 2: Three stages</h2>'), 'slide 2 heading missing')
+    assert(html.includes('<h2 dir="auto">Slide 2: Three stages</h2>'), 'slide 2 heading missing')
     assert(html.includes('Picture with no text alternative in the file.'), 'picture marker missing')
     return download.suggestedFilename()
   })

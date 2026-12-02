@@ -101,11 +101,21 @@ describe('companion documents for the sample decks', () => {
   it('carries alt text into the HTML version and leaves decoration out', () => {
     const html = companionHtml(accessible, 'water-cycle-accessible.pdf')
     expect(html).toContain('<html lang="en-US">')
-    expect(html).toContain('<h2>Slide 3: Where the water goes</h2>')
-    expect(html).toContain('<p><strong>Picture:</strong> Bar chart: oceans hold 97 percent of Earth&#39;s water, ice and snow 2 percent, everything else 1 percent.</p>')
-    expect(html).toContain('<ul>\n<li>Evaporation: the sun warms water into vapour</li>')
+    expect(html).toContain('<h2 dir="auto">Slide 3: Where the water goes</h2>')
+    expect(html).toContain('<p dir="auto"><strong>Picture:</strong> Bar chart: oceans hold 97 percent of Earth&#39;s water, ice and snow 2 percent, everything else 1 percent.</p>')
+    expect(html).toContain('<ul>\n<li dir="auto">Evaporation: the sun warms water into vapour</li>')
     expect(html.match(/<strong>Picture:/g)).toHaveLength(1)
     expect(html).not.toContain('Reading order fixed')
+  })
+
+  it('lets each heading, paragraph and list item take its own direction, so right-to-left text is not mangled', () => {
+    const mixed: Companion = { title: 'دورة الماء', language: 'ar', slides: [{ number: 1, title: 'دورة الماء', blocks: [{ kind: 'line', text: 'التبخر', bullet: true }, { kind: 'line', text: 'Evaporation (English)', bullet: false }], reordered: false }] }
+    const html = companionHtml(mixed, 'deck.pdf')
+    expect(html).toContain('<h1 dir="auto">دورة الماء (text version)</h1>')
+    expect(html).toContain('<h2 dir="auto">Slide 1: دورة الماء</h2>')
+    expect(html).toContain('<li dir="auto">التبخر</li>')
+    expect(html).toContain('<p dir="auto">Evaporation (English)</p>')
+    expect(companionText(mixed, 'deck.pdf')).toContain('Slide 1: دورة الماء\n\n- التبخر\nEvaporation (English)\n')
   })
 
   it('escapes text from the PDF in the HTML version', () => {

@@ -108,7 +108,7 @@ function slideHeading(slide: CompanionSlide): string {
 export function companionHtml(companion: Companion, sourceName: string): string {
   const parts: string[] = []
   for (const slide of companion.slides) {
-    parts.push(`<section>\n<h2>${escapeHtml(slideHeading(slide))}</h2>`)
+    parts.push(`<section>\n<h2 dir="auto">${escapeHtml(slideHeading(slide))}</h2>`)
     if (slide.reordered) parts.push('<p><em>Reading order fixed for this slide: lines above come before lines below them.</em></p>')
     if (slide.title === null && !slide.blocks.some((b) => b.kind === 'line')) parts.push('<p>This slide has no text a screen reader can read.</p>')
     let inList = false
@@ -117,9 +117,9 @@ export function companionHtml(companion: Companion, sourceName: string): string 
       if (isItem && !inList) parts.push('<ul>')
       if (!isItem && inList) parts.push('</ul>')
       inList = isItem
-      if (block.kind === 'image') parts.push(`<p><strong>Picture:</strong> ${escapeHtml(block.alt ?? NO_ALT)}</p>`)
-      else if (block.bullet) parts.push(`<li>${escapeHtml(block.text)}</li>`)
-      else parts.push(`<p>${escapeHtml(block.text)}</p>`)
+      if (block.kind === 'image') parts.push(`<p dir="auto"><strong>Picture:</strong> ${escapeHtml(block.alt ?? NO_ALT)}</p>`)
+      else if (block.bullet) parts.push(`<li dir="auto">${escapeHtml(block.text)}</li>`)
+      else parts.push(`<p dir="auto">${escapeHtml(block.text)}</p>`)
     }
     if (inList) parts.push('</ul>')
     parts.push('</section>')
@@ -138,7 +138,7 @@ h2 { margin-top: 2.5rem; border-top: 2px solid #111; padding-top: 1rem; }
 </head>
 <body>
 <main>
-<h1>${escapeHtml(companion.title)} (text version)</h1>
+<h1 dir="auto">${escapeHtml(companion.title)} (text version)</h1>
 <p>Made by Slide Check from ${escapeHtml(sourceName)}. ${escapeHtml(ORDER_NOTE)}</p>
 ${parts.join('\n')}
 </main>
