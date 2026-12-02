@@ -89,7 +89,7 @@ export function companionSlide(facts: SlideFacts): CompanionSlide {
 export function buildCompanion(deck: DeckFacts, slides: readonly SlideFacts[], fileName: string): Companion {
   return {
     title: deck.title ?? fileName.replace(/\.pdf$/i, ''),
-    language: deck.language ?? 'en',
+    language: deck.language ?? 'und',
     slides: slides.map(companionSlide),
   }
 }

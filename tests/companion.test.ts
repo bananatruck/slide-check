@@ -89,7 +89,10 @@ describe('companion documents for the sample decks', () => {
     expect(accessible.title).toBe('The Water Cycle (accessible sample deck)')
     expect(accessible.language).toBe('en-US')
     expect(problems.title).toBe('water-cycle-with-problems')
-    expect(problems.language).toBe('en')
+    // A file that does not say its language is not claimed to be English: "und" (undetermined)
+    // lets a screen reader use the reader's own voice instead of an English one for, say, French slides.
+    expect(problems.language).toBe('und')
+    expect(companionHtml(problems, 'water-cycle-with-problems.pdf')).toContain('<html lang="und">')
   })
 
   it('fixes the scrambled slide and says so', () => {
