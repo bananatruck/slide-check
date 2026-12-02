@@ -87,7 +87,7 @@ async function video(browser: Browser, url: string): Promise<void> {
   const context = await browser.newContext({ viewport: { width: CSS_WIDTH, height: CSS_HEIGHT }, deviceScaleFactor: SCALE })
   const page = await context.newPage()
   await page.goto(url)
-  await page.getByText('Ready to work offline').waitFor({ timeout: 30_000 })
+  await page.getByText(/^Ready to work offline/).waitFor({ timeout: 30_000 })
   await hold(page, 8, 'Slide Check finds the reading barriers in a lecture slide PDF. The file is read in this browser tab and never uploaded.')
 
   await page.keyboard.press('Tab')
@@ -157,8 +157,8 @@ async function video(browser: Browser, url: string): Promise<void> {
   await waitDone(page, 'water-cycle-with-problems.pdf')
   await scrollTo(page, '#status')
   await hold(page, 6, 'Network off: the page reloads from the copy saved in this browser and still checks a deck...')
-  await page.getByText('You are offline.').waitFor()
-  await page.getByText('Ready to work offline').waitFor({ timeout: 30_000 })
+  await page.getByText(/^You are offline\./).waitFor()
+  await page.getByText(/^Ready to work offline/).waitFor({ timeout: 30_000 })
   await page.evaluate(() => {
     window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })
   })
@@ -178,7 +178,7 @@ async function video(browser: Browser, url: string): Promise<void> {
   await hold(page, 8, 'At 390 pixels wide the layout becomes one column with nothing scrolling sideways.')
 
   await page.goto(url)
-  await page.getByText('Ready to work offline').waitFor({ timeout: 30_000 })
+  await page.getByText(/^Ready to work offline/).waitFor({ timeout: 30_000 })
   await scrollTo(page, '#about-heading')
   await hold(page, 9, 'The page states its limits: contrast is an estimate, decoration is the author\'s call, pictures are not read. MIT licence, built on pdf.js.')
   await context.close()
@@ -191,15 +191,15 @@ async function video(browser: Browser, url: string): Promise<void> {
     t += frame.seconds
   })
   writeFileSync(join(OUT, 'demo.srt'), srt.join('\n'))
-  const list = frames.map((f) => `file '${f.file}'\nduration ${String(f.seconds)}`).join('\n') + `\nfile '${frames[frames.length - 1]?.file ?? ''}'\n`
-  writeFileSync(join(OUT, 'frames.txt'), list)
   const style = 'FontName=DejaVu Sans,FontSize=12,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=0,Shadow=0,Alignment=2,MarginV=8,MarginL=20,MarginR=20'
+  // Each screenshot is one still input held for its duration; the concat filter joins them exactly.
+  const inputs = frames.flatMap((f) => ['-loop', '1', '-framerate', '12', '-t', String(f.seconds), '-i', f.file])
+  const joined = frames.map((_, i) => `[${String(i)}:v]scale=1920:${String(PAGE_PX)},setsar=1[v${String(i)}]`).join(';')
+  const chain = `${joined};${frames.map((_, i) => `[v${String(i)}]`).join('')}concat=n=${String(frames.length)}:v=1:a=0,pad=1920:${String(PAGE_PX + BAR)}:0:0:black,subtitles=${join(OUT, 'demo.srt')}:force_style='${style}',format=yuv420p[out]`
   execFileSync('ffmpeg', [
     '-y', '-hide_banner', '-loglevel', 'error',
-    '-f', 'concat', '-safe', '0', '-i', join(OUT, 'frames.txt'),
-    '-vf', `scale=1920:${String(PAGE_PX)},pad=1920:${String(PAGE_PX + BAR)}:0:0:black,subtitles=${join(OUT, 'demo.srt')}:force_style='${style}',format=yuv420p`,
-    // The concat list repeats the last frame so its duration counts; -t cuts the video where the captions end.
-    '-t', String(t),
+    ...inputs,
+    '-filter_complex', chain, '-map', '[out]',
     '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '30', '-r', '12', '-tune', 'stillimage', '-movflags', '+faststart',
     join(OUT, 'demo.mp4'),
   ])

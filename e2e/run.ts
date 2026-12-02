@@ -224,11 +224,11 @@ try {
     const offlineContext = await browser.newContext()
     const first = await offlineContext.newPage()
     await first.goto(url)
-    await first.getByText('Ready to work offline').waitFor({ timeout: 30_000 })
+    await first.getByText(/^Ready to work offline/).waitFor({ timeout: 30_000 })
     await first.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 30_000 })
     await offlineContext.setOffline(true)
     await first.reload()
-    await first.getByText('You are offline.').waitFor({ timeout: 10_000 })
+    await first.getByText(/^You are offline\./).waitFor({ timeout: 10_000 })
     await loadSample(first, 'Sample deck with problems')
     const status = (await first.getByRole('status').textContent()) ?? ''
     await offlineContext.close()
