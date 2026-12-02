@@ -339,9 +339,11 @@ export async function extractPage(page: PDFPageProxy, deps: PageDeps): Promise<S
 
 export async function extractDeck(doc: PDFDocumentProxy): Promise<DeckFacts> {
   if (doc.numPages === 0) throw new NoPagesError()
-  const { info } = await doc.getMetadata()
+  const { info, metadata } = await doc.getMetadata()
   const record = info as Record<string, unknown>
-  const title = typeof record.Title === 'string' && record.Title.trim() !== '' ? record.Title.trim() : null
+  // Some exporters write the title only in the XMP metadata (dc:title), which readers also show.
+  const xmpTitle = (metadata as { get?: (name: string) => unknown } | null)?.get?.('dc:title')
+  const title = [record.Title, xmpTitle].map((t) => (typeof t === 'string' ? t.trim() : '')).find((t) => t !== '') ?? null
   const language = typeof record.Language === 'string' && record.Language.trim() !== '' ? record.Language.trim() : null
   const markInfo = (await doc.getMarkInfo()) as unknown
   const marked = markInfo instanceof Map ? markInfo.get('Marked') === true : (markInfo as { Marked?: boolean } | null)?.Marked === true

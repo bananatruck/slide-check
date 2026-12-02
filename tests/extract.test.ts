@@ -3,17 +3,18 @@
 import { OPS } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
 import { equivalentSize } from '../src/checks.ts'
-import { extractPage, type SlideFacts } from '../src/extract.ts'
+import { extractDeck, extractPage, type SlideFacts } from '../src/extract.ts'
 import { openPdf } from './helpers/node-pdf.ts'
 
 /** A one-page PDF with a 480 by 270 point media box, the given page entries and content stream. */
-function onePage(pageEntries: string, content: string): Uint8Array {
+function onePage(pageEntries: string, content: string, catalogEntries = '', extraObjects: readonly string[] = []): Uint8Array {
   const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Catalog /Pages 2 0 R ${catalogEntries} >>`,
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 480 270] ${pageEntries} /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>`,
     `<< /Length ${String(content.length)} >>\nstream\n${content}\nendstream`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    ...extraObjects,
   ]
   let out = '%PDF-1.6\n'
   const offsets: number[] = []
@@ -58,5 +59,16 @@ describe('text size on pages with unusual settings', () => {
     const byTransform = await facts('', 'q 3 0 0 3 0 0 cm BT /F1 4 Tf 10 60 Td (Scaled by cm) Tj ET Q')
     expect(byTextMatrix.lines.map((l) => [l.text, l.size])).toEqual([['Scaled by Tm', 12]])
     expect(byTransform.lines.map((l) => [l.text, l.size])).toEqual([['Scaled by cm', 12]])
+  })
+})
+
+describe('deck facts', () => {
+  it('reads the title from the XMP metadata when the Info dictionary has none', async () => {
+    const xmp = '<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title><rdf:Alt><rdf:li xml:lang="x-default">Made-up lesson in XMP</rdf:li></rdf:Alt></dc:title></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>'
+    const bytes = onePage('', HELLO, '/Metadata 6 0 R /Lang (en-GB)', [`<< /Type /Metadata /Subtype /XML /Length ${String(xmp.length)} >>\nstream\n${xmp}\nendstream`])
+    const { doc, close } = await openPdf(bytes)
+    const deck = await extractDeck(doc)
+    await close()
+    expect(deck).toEqual({ pageCount: 1, title: 'Made-up lesson in XMP', language: 'en-GB', marked: false })
   })
 })
