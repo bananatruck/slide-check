@@ -57,7 +57,9 @@ function plural(n: number, one: string, many = `${one}s`): string {
 
 function setBusy(on: boolean): void {
   busy = on
-  for (const control of document.querySelectorAll<HTMLButtonElement | HTMLInputElement>('[data-sample], #file-input')) control.disabled = on
+  // aria-disabled rather than disabled: a disabled control loses keyboard focus, which would leave a
+  // keyboard user at the top of the page after an error. Files offered while busy are named afterwards.
+  for (const control of document.querySelectorAll<HTMLButtonElement | HTMLInputElement>('[data-sample], #file-input')) control.setAttribute('aria-disabled', String(on))
 }
 
 async function run(data: Uint8Array, fileName: string): Promise<void> {

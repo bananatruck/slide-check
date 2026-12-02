@@ -212,6 +212,15 @@ try {
     return status
   })
 
+  await test('keyboard focus stays on the file picker when the chosen file cannot be read', async () => {
+    await page.locator('#file-input').focus()
+    await page.locator('#file-input').setInputFiles({ name: 'not-a-deck.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a pdf') })
+    await page.waitForFunction(() => document.getElementById('status')?.textContent.startsWith('This file could not be read as a PDF') === true, undefined, { timeout: 30_000 })
+    const focused = await page.evaluate(() => document.activeElement?.id ?? document.activeElement?.tagName)
+    assert(focused === 'file-input', `focus is on ${focused}`)
+    return focused
+  })
+
   await test('nothing is fetched from another origin', () => {
     assert(foreign.length === 0, foreign.join(', '))
     return Promise.resolve('0 requests')
