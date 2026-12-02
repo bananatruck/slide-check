@@ -1,0 +1,153 @@
+// Builds the companion text version of a deck: one heading per slide, the slide's text in a
+// sensible reading order, and every non-decorative picture with its alt text or a marker.
+
+import { isAboveInColumn } from './checks.ts'
+import type { Rect } from './contrast.ts'
+import type { DeckFacts, SlideFacts, TextLine } from './extract.ts'
+
+export type Block =
+  | { readonly kind: 'line'; readonly text: string; readonly bullet: boolean }
+  | { readonly kind: 'image'; readonly alt: string | null }
+
+export interface CompanionSlide {
+  readonly number: number
+  readonly title: string | null
+  readonly blocks: readonly Block[]
+  /** True when the order here differs from the order a screen reader gets from the file. */
+  readonly reordered: boolean
+}
+
+export interface Companion {
+  readonly title: string
+  readonly language: string
+  readonly slides: readonly CompanionSlide[]
+}
+
+const BULLET = /^[-•▪●◦–*]\s+/
+
+/**
+ * Orders lines the way the file does (tag order or content order), except that a line that sits
+ * above another line in the same column always comes first. Ties keep the file's order.
+ */
+export function companionOrder(lines: readonly TextLine[]): TextLine[] {
+  const read = lines.filter((l) => !l.artifact)
+  const rank = (l: TextLine): number => (l.readPosition === null ? Number.MAX_SAFE_INTEGER / 2 + l.streamIndex : l.readPosition)
+  const pending = [...read].sort((a, b) => rank(a) - rank(b))
+  const out: TextLine[] = []
+  while (pending.length > 0) {
+    // The first line in file order that has no unplaced line above it in its column.
+    const index = pending.findIndex((candidate) => !pending.some((other) => other !== candidate && isAboveInColumn(other.box, candidate.box)))
+    // The "above in column" relation has no cycles, so a free line always exists; the fallback is defensive.
+    const [next] = pending.splice(index === -1 ? 0 : index, 1)
+    if (next !== undefined) out.push(next)
+  }
+  return out
+}
+
+function overlapsColumn(a: Rect, b: Rect): boolean {
+  return Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0
+}
+
+export function companionSlide(facts: SlideFacts): CompanionSlide {
+  const ordered = companionOrder(facts.lines)
+  const fileOrder = [...facts.lines].filter((l) => !l.artifact).sort((a, b) => (a.readPosition ?? Infinity) - (b.readPosition ?? Infinity))
+  const reordered = ordered.some((line, i) => line !== fileOrder[i])
+
+  // The title is the first line among those with the largest size.
+  const largest = Math.max(0, ...ordered.map((l) => l.size))
+  const titleLine = ordered.find((l) => l.size === largest) ?? null
+  const blocks: Block[] = ordered
+    .filter((l) => l !== titleLine)
+    .map((l) => ({ kind: 'line', text: l.text.replace(BULLET, ''), bullet: BULLET.test(l.text) }) as const)
+
+  // Pictures go before the first remaining line that starts below the picture's top in its column.
+  const rest = ordered.filter((l) => l !== titleLine)
+  const pictures = facts.images.filter((i) => i.status !== 'decorative')
+  const inserts = pictures.map((image) => {
+    const at = rest.findIndex((l) => l.box.y0 >= image.box.y0 && overlapsColumn(l.box, image.box))
+    return { at: at === -1 ? rest.length : at, block: { kind: 'image', alt: image.alt } as const }
+  })
+  const merged: Block[] = []
+  blocks.forEach((block, i) => {
+    for (const insert of inserts) if (insert.at === i) merged.push(insert.block)
+    merged.push(block)
+  })
+  for (const insert of inserts) if (insert.at === blocks.length) merged.push(insert.block)
+
+  return { number: facts.pageNumber, title: titleLine?.text ?? null, blocks: merged, reordered }
+}
+
+export function buildCompanion(deck: DeckFacts, slides: readonly SlideFacts[], fileName: string): Companion {
+  return {
+    title: deck.title ?? fileName.replace(/\.pdf$/i, ''),
+    language: deck.language ?? 'en',
+    slides: slides.map(companionSlide),
+  }
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c)
+}
+
+const NO_ALT = 'Picture with no text alternative in the file.'
+const ORDER_NOTE = 'Text order on each slide follows the file, except that a line that sits above another line in the same column comes first. Slides where this changed the order are marked.'
+
+function slideHeading(slide: CompanionSlide): string {
+  return slide.title === null ? `Slide ${String(slide.number)}` : `Slide ${String(slide.number)}: ${slide.title}`
+}
+
+export function companionHtml(companion: Companion, sourceName: string): string {
+  const parts: string[] = []
+  for (const slide of companion.slides) {
+    parts.push(`<section>\n<h2>${escapeHtml(slideHeading(slide))}</h2>`)
+    if (slide.reordered) parts.push('<p><em>Reading order fixed for this slide: lines above come before lines below them.</em></p>')
+    if (slide.title === null && !slide.blocks.some((b) => b.kind === 'line')) parts.push('<p>This slide has no text a screen reader can read.</p>')
+    let inList = false
+    for (const block of slide.blocks) {
+      const isItem = block.kind === 'line' && block.bullet
+      if (isItem && !inList) parts.push('<ul>')
+      if (!isItem && inList) parts.push('</ul>')
+      inList = isItem
+      if (block.kind === 'image') parts.push(`<p><strong>Picture:</strong> ${escapeHtml(block.alt ?? NO_ALT)}</p>`)
+      else if (block.bullet) parts.push(`<li>${escapeHtml(block.text)}</li>`)
+      else parts.push(`<p>${escapeHtml(block.text)}</p>`)
+    }
+    if (inList) parts.push('</ul>')
+    parts.push('</section>')
+  }
+  return `<!DOCTYPE html>
+<html lang="${escapeHtml(companion.language)}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtml(companion.title)} (text version)</title>
+<style>
+body { font: 1.25rem/1.6 system-ui, sans-serif; max-width: 42rem; margin: 0 auto; padding: 1rem; color: #111; background: #fff; }
+h2 { margin-top: 2.5rem; border-top: 2px solid #111; padding-top: 1rem; }
+@media (prefers-color-scheme: dark) { body { color: #f2f2f2; background: #111; } h2 { border-color: #f2f2f2; } }
+</style>
+</head>
+<body>
+<main>
+<h1>${escapeHtml(companion.title)} (text version)</h1>
+<p>Made by Slide Check from ${escapeHtml(sourceName)}. ${escapeHtml(ORDER_NOTE)}</p>
+${parts.join('\n')}
+</main>
+</body>
+</html>
+`
+}
+
+export function companionText(companion: Companion, sourceName: string): string {
+  const out: string[] = [`${companion.title} (text version)`, '', `Made by Slide Check from ${sourceName}. ${ORDER_NOTE}`]
+  for (const slide of companion.slides) {
+    out.push('', '', slideHeading(slide), '')
+    if (slide.reordered) out.push('(Reading order fixed for this slide: lines above come before lines below them.)')
+    if (slide.title === null && !slide.blocks.some((b) => b.kind === 'line')) out.push('This slide has no text a screen reader can read.')
+    for (const block of slide.blocks) {
+      if (block.kind === 'image') out.push(`Picture: ${block.alt ?? NO_ALT}`)
+      else out.push(block.bullet ? `- ${block.text}` : block.text)
+    }
+  }
+  return out.join('\n') + '\n'
+}

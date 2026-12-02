@@ -1,0 +1,105 @@
+import { beforeAll, describe, expect, it } from 'vitest'
+import { buildCompanion, companionHtml, companionOrder, companionSlide, companionText, type Companion } from '../src/companion.ts'
+import type { Rect } from '../src/contrast.ts'
+import type { SlideFacts, TextLine } from '../src/extract.ts'
+import { analyseFile, samplePath } from './helpers/node-pdf.ts'
+
+function line(streamIndex: number, text: string, box: Rect, extra: Partial<TextLine> = {}): TextLine {
+  return { streamIndex, text, box, size: 24, bold: false, fontName: null, artifact: false, readPosition: streamIndex, ...extra }
+}
+
+describe('companion reading order', () => {
+  it('moves a title read last to the front and keeps the rest in file order', () => {
+    const lines = [
+      line(0, 'Point one', { x0: 60, y0: 150, x1: 600, y1: 180 }),
+      line(1, 'Point two', { x0: 60, y0: 200, x1: 600, y1: 230 }),
+      line(2, 'Title', { x0: 60, y0: 54, x1: 300, y1: 98 }, { size: 40 }),
+    ]
+    expect(companionOrder(lines).map((l) => l.text)).toEqual(['Title', 'Point one', 'Point two'])
+  })
+
+  it('keeps a two-column slide column by column, as the file orders it', () => {
+    const lines = [
+      line(0, 'Title', { x0: 60, y0: 54, x1: 900, y1: 98 }),
+      line(1, 'Left head', { x0: 60, y0: 160, x1: 260, y1: 196 }),
+      line(2, 'Left body', { x0: 60, y0: 218, x1: 400, y1: 245 }),
+      line(3, 'Right head', { x0: 520, y0: 160, x1: 720, y1: 196 }),
+      line(4, 'Right body', { x0: 520, y0: 218, x1: 860, y1: 245 }),
+    ]
+    expect(companionOrder(lines).map((l) => l.text)).toEqual(['Title', 'Left head', 'Left body', 'Right head', 'Right body'])
+  })
+
+  it('leaves out artifacts such as page numbers', () => {
+    expect(companionOrder([line(0, '7', { x0: 900, y0: 500, x1: 920, y1: 520 }, { artifact: true, readPosition: null })])).toEqual([])
+  })
+})
+
+describe('companion slide', () => {
+  const facts: SlideFacts = {
+    pageNumber: 3,
+    width: 960,
+    height: 540,
+    tagged: false,
+    lines: [
+      line(0, 'Where the water goes', { x0: 60, y0: 54, x1: 500, y1: 98 }, { size: 40 }),
+      line(1, '- Oceans', { x0: 60, y0: 420, x1: 300, y1: 450 }),
+      line(2, '• Ice', { x0: 60, y0: 460, x1: 300, y1: 490 }),
+    ],
+    images: [
+      { box: { x0: 60, y0: 130, x1: 510, y1: 400 }, status: 'undescribed', alt: null, emptyAlt: false },
+      { box: { x0: 600, y0: 130, x1: 700, y1: 200 }, status: 'decorative', alt: null, emptyAlt: false },
+    ],
+  }
+
+  it('uses the largest text as the title, strips bullet marks and places pictures by position', () => {
+    const slide = companionSlide(facts)
+    expect(slide.title).toBe('Where the water goes')
+    expect(slide.blocks).toEqual([
+      { kind: 'image', alt: null },
+      { kind: 'line', text: 'Oceans', bullet: true },
+      { kind: 'line', text: 'Ice', bullet: true },
+    ])
+    expect(slide.reordered).toBe(false)
+  })
+})
+
+describe('companion documents for the sample decks', () => {
+  let problems: Companion
+  let accessible: Companion
+  beforeAll(async () => {
+    const p = await analyseFile(samplePath('water-cycle-with-problems.pdf'))
+    problems = buildCompanion(p.deck, p.slides, 'water-cycle-with-problems.pdf')
+    const a = await analyseFile(samplePath('water-cycle-accessible.pdf'))
+    accessible = buildCompanion(a.deck, a.slides, 'water-cycle-accessible.pdf')
+  })
+
+  it('names the deck from its title, or from the file name when it has none', () => {
+    expect(accessible.title).toBe('The Water Cycle (accessible sample deck)')
+    expect(accessible.language).toBe('en-US')
+    expect(problems.title).toBe('water-cycle-with-problems')
+    expect(problems.language).toBe('en')
+  })
+
+  it('fixes the scrambled slide and says so', () => {
+    const text = companionText(problems, 'water-cycle-with-problems.pdf')
+    expect(text).toContain('Slide 2: Three stages\n\n(Reading order fixed for this slide: lines above come before lines below them.)\n- Evaporation: the sun warms water into vapour\n')
+    expect(text).toContain('Slide 4\n\nThis slide has no text a screen reader can read.\nPicture: Picture with no text alternative in the file.\n')
+  })
+
+  it('carries alt text into the HTML version and leaves decoration out', () => {
+    const html = companionHtml(accessible, 'water-cycle-accessible.pdf')
+    expect(html).toContain('<html lang="en-US">')
+    expect(html).toContain('<h2>Slide 3: Where the water goes</h2>')
+    expect(html).toContain('<p><strong>Picture:</strong> Bar chart: oceans hold 97 percent of Earth&#39;s water, ice and snow 2 percent, everything else 1 percent.</p>')
+    expect(html).toContain('<ul>\n<li>Evaporation: the sun warms water into vapour</li>')
+    expect(html.match(/<strong>Picture:/g)).toHaveLength(1)
+    expect(html).not.toContain('Reading order fixed')
+  })
+
+  it('escapes text from the PDF in the HTML version', () => {
+    const hostile: Companion = { title: '<script>x</script>', language: 'en" onload="x', slides: [{ number: 1, title: 'a & b', blocks: [{ kind: 'line', text: '<img src=x>', bullet: false }], reordered: false }] }
+    const html = companionHtml(hostile, 'a<b>.pdf')
+    expect(html).not.toMatch(/<script>|<img|<b>|" onload/)
+    expect(html).toContain('&lt;img src=x&gt;')
+  })
+})
