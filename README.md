@@ -48,7 +48,7 @@ Where a finding has a value that is estimated rather than read exactly from the 
 
 ## Run it
 
-Needs Node 22 and pnpm 10.
+Needs Node 22.18 or later (the scripts are TypeScript files run directly by Node, which needs type stripping on by default) and pnpm 10.
 
 ```sh
 pnpm install
