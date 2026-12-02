@@ -158,7 +158,10 @@ function itemBox(item: TextItem, style: TextStyle | undefined, toView: ToView): 
   const descent = style?.descent !== undefined && style.descent < 0 ? style.descent : -0.2
   const corner = (t: number, h: number): [number, number] => toView(e + dir[0] * t + up[0] * h * size, f + dir[1] * t + up[1] * h * size)
   const box = boundsOf([corner(0, descent), corner(item.width, descent), corner(0, ascent), corner(item.width, ascent)])
-  return { box, size, baseline: toView(e, f)[1] }
+  // The size is measured on the page as shown, so a /UserUnit other than 1 is counted like the box and the page size are.
+  const [ox, oy] = toView(e, f)
+  const [tx, ty] = toView(e + c, f + d)
+  return { box, size: Math.hypot(tx - ox, ty - oy), baseline: oy }
 }
 
 /** Groups consecutive text items that sit on one baseline next to each other into lines. */

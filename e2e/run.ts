@@ -198,6 +198,19 @@ try {
     return grey
   })
 
+  await test('a file dropped while a deck is being checked is not lost without a word', async () => {
+    await page.getByRole('button', { name: 'Sample deck with problems' }).click()
+    await page.evaluate(() => {
+      const data = new DataTransfer()
+      data.items.add(new File(['%PDF-1.4'], 'dropped-late.pdf', { type: 'application/pdf' }))
+      document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }))
+    })
+    await page.waitForFunction(() => document.getElementById('status')?.textContent.startsWith('Done.') === true && document.getElementById('results-heading')?.textContent === 'Results for water-cycle-with-problems.pdf', undefined, { timeout: 60_000 })
+    const status = (await page.getByRole('status').textContent()) ?? ''
+    assert(status.endsWith('dropped-late.pdf was not opened, because another deck was being checked. Drop or choose it again now.'), status)
+    return status
+  })
+
   await test('nothing is fetched from another origin', () => {
     assert(foreign.length === 0, foreign.join(', '))
     return Promise.resolve('0 requests')

@@ -43,6 +43,8 @@ const preview = byId('text-preview', HTMLPreElement)
 
 let current: AnalysedDeck | null = null
 let busy = false
+/** Files offered while a check was running, named in the status line when it ends. */
+let notOpened: string[] = []
 
 function settings(): Settings {
   const value = Number(minSize.value)
@@ -59,7 +61,10 @@ function setBusy(on: boolean): void {
 }
 
 async function run(data: Uint8Array, fileName: string): Promise<void> {
-  if (busy) return
+  if (busy) {
+    notOpened.push(fileName)
+    return
+  }
   setBusy(true)
   status.textContent = `Opening ${fileName}.`
   try {
@@ -80,6 +85,10 @@ async function run(data: Uint8Array, fileName: string): Promise<void> {
     status.textContent = describeError(error)
   } finally {
     setBusy(false)
+    if (notOpened.length > 0) {
+      status.textContent = `${status.textContent} ${notOpened.join(', ')} ${notOpened.length === 1 ? 'was' : 'were'} not opened, because another deck was being checked. Drop or choose ${notOpened.length === 1 ? 'it' : 'them'} again now.`
+      notOpened = []
+    }
   }
 }
 
