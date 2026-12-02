@@ -42,8 +42,11 @@ const CACHE = ${JSON.stringify(cacheName)}
 const SCOPE = ${JSON.stringify(scope)}
 const PRECACHE = ${JSON.stringify(precache)}
 
+// No skipWaiting: a new version waits until no open page uses the old one. Taking over at once
+// would delete the old version's files, such as its pdf.js worker, from under a page still open.
+// The page itself is always fetched from the network first, so a new deploy is seen on the next load.
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()))
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)))
 })
 
 self.addEventListener('activate', (event) => {
