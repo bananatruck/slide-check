@@ -80,6 +80,15 @@ describe('estimating text and background colour from pixels', () => {
     expect(left.kind).toBe('no-ink')
   })
 
+  it('reads the text colour from the middle of the line, so an underline or a rule along the box edge is not taken for the text', () => {
+    const px = canvas(W, H, [255, 255, 255])
+    for (let i = 0; i < 8; i += 1) paint(px, W, 5 + i * 12, 8, 4, 24, [187, 187, 187])
+    paint(px, W, 0, 36, W, 4, [16, 16, 16]) // a dark rule under the line, 10% of the box
+    const sample = estimateTextColours(px, W, H, box)
+    expect(sample.kind === 'measured' && sample.text).toEqual([187, 187, 187])
+    expect(sample.kind === 'measured' && sample.ratio).toBeCloseTo(1.92, 2)
+  })
+
   it('says when no ink can be seen in the box', () => {
     const px = canvas(W, H, [255, 255, 255])
     expect(estimateTextColours(px, W, H, box).kind).toBe('no-ink')
