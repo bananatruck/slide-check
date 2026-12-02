@@ -182,7 +182,7 @@ function renderSlides(checked: readonly CheckedSlide[]): void {
       h(
         'div',
         { class: 'slide-body' },
-        h('img', { class: 'thumb', src: thumbnail, alt, width: '800', height: String(Math.round((800 * report.facts.height) / report.facts.width)) }),
+        h('img', { class: 'thumb', src: thumbnail, alt, width: '800', height: String(Math.max(1, Math.round((800 * report.facts.height) / report.facts.width))) }),
         h('div', { class: 'slide-text' }, body, report.notes.length > 0 && h('ul', { class: 'notes', 'aria-label': `Notes for slide ${String(n)}` }, ...report.notes.map((note) => h('li', {}, note)))),
       ),
     )

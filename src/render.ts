@@ -41,12 +41,23 @@ export function measureContrast(facts: SlideFacts, rendered: Rendered): Map<numb
   return samples
 }
 
+/** Tallest thumbnail in pixels, so a very tall page does not ask for a canvas too large to draw. */
+export const THUMB_MAX_HEIGHT = 2 * THUMB_WIDTH
+
+/** A size that fits within maxWidth by maxHeight with the same shape, and never has a side of 0 pixels. */
+export function scaledSize(width: number, height: number, maxWidth: number, maxHeight: number): { width: number; height: number } {
+  const ratio = Math.min(maxWidth / width, maxHeight / height)
+  return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)) }
+}
+
 /** A copy at thumbnail width, so the full-size pixels can be released after measuring. */
 export function shrink(rendered: Rendered): Rendered {
-  const ratio = Math.min(1, THUMB_WIDTH / rendered.canvas.width)
+  const { width, height } = rendered.canvas
+  const size = scaledSize(width, height, Math.min(width, THUMB_WIDTH), Math.min(height, THUMB_MAX_HEIGHT))
+  const ratio = Math.min(size.width / width, size.height / height)
   const canvas = document.createElement('canvas')
-  canvas.width = Math.round(rendered.canvas.width * ratio)
-  canvas.height = Math.round(rendered.canvas.height * ratio)
+  canvas.width = size.width
+  canvas.height = size.height
   canvas.getContext('2d')?.drawImage(rendered.canvas, 0, 0, canvas.width, canvas.height)
   // Releases the full-size bitmap.
   rendered.canvas.width = 0
@@ -57,10 +68,11 @@ export function shrink(rendered: Rendered): Rendered {
 /** The thumbnail as a PNG data URL, with a numbered box for every finding that has a place. */
 export function thumbnail(rendered: Rendered, findings: readonly Finding[]): string {
   const { canvas: source, scale } = rendered
-  const ratio = THUMB_WIDTH / source.width
+  const size = scaledSize(source.width, source.height, THUMB_WIDTH, THUMB_MAX_HEIGHT)
+  const ratio = Math.min(size.width / source.width, size.height / source.height)
   const canvas = document.createElement('canvas')
-  canvas.width = THUMB_WIDTH
-  canvas.height = Math.round(source.height * ratio)
+  canvas.width = size.width
+  canvas.height = size.height
   const ctx = canvas.getContext('2d')
   if (ctx === null) return ''
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height)
