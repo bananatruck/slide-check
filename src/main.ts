@@ -236,7 +236,11 @@ async function readFile(file: File): Promise<void> {
 
 fileInput.addEventListener('change', () => {
   const file = fileInput.files?.[0]
-  if (file !== undefined) void readFile(file)
+  if (file === undefined) return
+  void readFile(file).finally(() => {
+    // Lets the same file be chosen again after it has been edited and exported anew.
+    fileInput.value = ''
+  })
 })
 
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-sample]')) {
