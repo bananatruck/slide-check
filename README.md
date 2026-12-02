@@ -93,6 +93,19 @@ Working prototype, built in one session.
 Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 58 tests in 6 files and `pnpm e2e` runs 15 browser checks, all passing.
 Not yet tried on real lecture decks exported from PowerPoint, Keynote or Google Slides; the samples are synthetic and the third test file is printed by Chromium.
 
+## What still needs work
+
+Known gaps in the code, each found by reading or testing it, not yet fixed:
+
+- **Vertical text.** `itemBox` in `src/extract.ts` lays every text run out horizontally, so a run of vertical text (as in some Japanese slides) gets a box of the wrong shape, and its contrast is sampled in the wrong place.
+- **Pictures inside annotations.** The image walk in `src/extract.ts` follows the page's own transforms but not the placement pdf.js gives annotation appearances, such as stamps, so a picture drawn by an annotation can be missed or boxed in the wrong place.
+- **Hyphenated words.** A word split by a hyphen at the end of a line stays split in the text version (`src/companion.ts`).
+- **Work on the main thread.** pdf.js parses the file in its worker, but drawing each slide onto a canvas, reading its pixels and grouping the colours behind each line run on the page's main thread, one slide at a time. It has not been timed on an old phone.
+- **Very large files.** There is no size limit: a deck is read into memory whole before it is checked.
+- **Pages that are not slides.** Sizes are scaled by the page's short side to a 7.5 inch tall slide, so a portrait handout page is judged as if it were a slide.
+- **Offline character maps.** See the size section: a deck needing a character map that was never used online may not open offline.
+- **Real decks and real screen readers.** See Status.
+
 ## Third-party software and licences
 
 Shipped in the site:
