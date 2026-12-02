@@ -4,6 +4,7 @@
 
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { join } from 'node:path'
 import { chromium, type Page } from 'playwright-core'
 import { serveDist } from './serve.ts'
 
@@ -176,6 +177,17 @@ try {
     const status = (await page.getByRole('status').textContent()) ?? ''
     assert(status === 'Done. 0 findings on 0 of 5 slides, and 0 deck-level barriers.', status)
     return status
+  })
+
+  await test('a PDF chosen with the file picker (printed by Chromium) is checked from its rendered pixels', async () => {
+    await page.locator('#file-input').setInputFiles(join(import.meta.dirname, '..', 'tests', 'fixtures', 'chromium-slides.pdf'))
+    await page.waitForFunction(() => document.getElementById('results-heading')?.textContent === 'Results for chromium-slides.pdf' && document.getElementById('status')?.textContent.startsWith('Done.') === true, undefined, { timeout: 60_000 })
+    const s1 = await findingsOf(page, 1)
+    const s2 = await findingsOf(page, 2)
+    const grey = s1.find((f) => f.startsWith('Low contrast | "Then add the numerators."'))
+    assert(grey !== undefined && grey.includes('text #999999 on #ffffff'), s1.join(' / '))
+    assert(s2.length === 0, `slide 2 should be clear: ${s2.join(' / ')}`)
+    return grey
   })
 
   await test('nothing is fetched from another origin', () => {
