@@ -55,6 +55,14 @@ describe('size rules', () => {
     expect(report.findings[0]?.measured).toBe('24 pt on this page size, like 12 pt on a 7.5 inch tall slide; the minimum set is 18 pt')
   })
 
+  it('does not judge the size of text that is not painted: zero size, or no ink in the rendered slide', () => {
+    const hidden = line(0, 'ocr layer words', { x0: 60, y0: 100, x1: 300, y1: 106 }, { size: 6 })
+    const zero = line(1, 'zero size', { x0: 60, y0: 200, x1: 60, y1: 200 }, { size: 0 })
+    const report = checkSlide(slide([hidden, zero]), new Map<number, ColourSample>([[0, { kind: 'no-ink', background: [255, 255, 255] }]]), DEFAULT_SETTINGS)
+    expect(report.findings).toEqual([])
+    expect(report.notes).toContain('2 lines of text are in the file but not visible on the slide (zero size, or no ink in the rendered pixels, as in the hidden text layer of scanned slides), so their size and contrast were not judged.')
+  })
+
   it('uses the minimum size from the settings', () => {
     const facts = slide([line(0, 'Body', { x0: 0, y0: 0, x1: 10, y1: 10 }, { size: 20 })])
     expect(checkSlide(facts, none, { minSize: 18 }).findings).toHaveLength(0)
@@ -98,7 +106,7 @@ describe('contrast check', () => {
     expect(report.findings[0]?.detail).toMatch(/picture or gradient/)
     // The ratio moves along a line on a busy background, so it is not given to two decimals.
     expect(report.findings[0]?.measured).toBe('about 1.6:1 against the most common background colour, text #c8c8c8 on #ffffff; large text needs 3:1')
-    expect(report.notes.some((n) => n.startsWith('Contrast could not be measured for 1 line:'))).toBe(true)
+    expect(report.notes.some((n) => n.startsWith('1 line of text is in the file but not visible on the slide'))).toBe(true)
     expect(report.notes.some((n) => n.startsWith('1 line sits on a picture or gradient'))).toBe(true)
   })
 })
