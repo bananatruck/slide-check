@@ -4,7 +4,7 @@ Project name: Slide Check
 
 Tagline: Drop in a lecture slide PDF and see, slide by slide, what a student with low vision or a screen reader cannot read, measured, never guessed.
 
-Video: https://youtu.be/GU-5YdsfdvA
+Video: VIDEO_URL_PENDING
 
 Try it out:
 
@@ -28,8 +28,16 @@ The teacher rarely knows, because the slides look fine on their own screen.
 
 ## What it does
 
-Before: a student opens the course PDF; the screen reader reads the bullet points before the slide title, says nothing about the chart, and goes silent on the quiz slide, and the grey title is unreadable from the back of the room.
-After: the teacher drops the same PDF into Slide Check and sees, for every slide, a numbered list of barriers with the measured value of each and how to fix it, boxed on a picture of the slide; the student gets a text version of the deck that reads in order and says where a picture has no description.
+Who struggles now: a student with low vision, and a student who uses a screen reader, who get the lecture as a PDF of the slides.
+The screen reader reads the bullet points before the slide title, says nothing about the chart, and goes silent on the quiz slide that is a picture of words; the grey title and the 11 point footnote cannot be read from the back of the room or on a phone.
+The teacher does not know, because the slides look fine on their own screen.
+
+What changes with Slide Check: the teacher drops the same PDF into the page and sees, for every slide, a numbered list of barriers with the measured value of each and how to fix it (the size or ratio to reach, which way to move the colours, where alt text and reading order are set), boxed on a picture of the slide.
+The student gets a text version of the deck that reads in order and says where a picture has no description, without waiting for the teacher to fix and export the slides again.
+
+What still needs work: it has not been tried on real lecture decks or with real screen readers, only on synthetic decks and with automated checks.
+Contrast is an estimate from rendered pixels.
+It does not read words inside pictures on slides that also have real text, measures vertical text, as in some Japanese slides, in the wrong place, and does not fix the PDF itself: the teacher still changes the slides and exports again.
 
 The five checks:
 
@@ -54,8 +62,7 @@ It serves two of the challenge's starting points: Understand and Interact (a rea
 - The page follows its own rules: native labelled controls, a skip link, visible focus, a status line for progress, light and dark high-contrast themes, and a one-column layout at 390 pixels wide.
 - 86 Vitest tests, including extraction from both sample decks, from a tagged PDF printed by Chromium and from small hand-written PDFs, the page's own colour contrast and the offline service worker, and a 20-check browser test of the production build in headless Chromium: the planted findings from real pixels, keyboard-only use, axe-core in light and dark themes, phone width, the download and its axe-core result, no request to another origin, and offline use.
 
-AI use: AI coding agents built this project, directed by Kesh, who chose the idea and what ships.
-Tools: Claude (Opus 5.5 agents, with a Fable 5.2 planner).
+How it was made: Slide Check was built by AI coding agents directed by the author, Kesh, and all of it, code, text, sample decks and media, was created on or after 2026-12-01, inside the event's submission window, with no pre-existing code.
 The app itself uses no AI model.
 
 ## Challenges we ran into
@@ -85,4 +92,10 @@ A PDF knows less than it looks like it knows: whether a picture is decoration, w
 - It does not grade alt text, read pictures, or fix the PDF.
 - The two sample decks and the Chromium test file are synthetic; it has not yet been tried on real lecture decks or with a real screen reader.
 
-Slide Check is MIT licensed. pdf.js is Apache-2.0; every third-party part and its licence is listed in the README.
+## Sample decks and credits
+
+The sample decks are synthetic: a script in the repository writes them, and every word, number and chart in them is made up for this demo. No real lecture slides or student material were used.
+
+Slide Check is MIT licensed.
+It is built on pdf.js by Mozilla (Apache-2.0), which also ships the standard fonts, character maps, colour profile and image decoders the site serves, each under its own licence; the README lists every part with its licence, and the licence files are copied into the built site.
+Vite, Vitest, TypeScript, ESLint, Playwright and axe-core are used only to build and test it.
