@@ -198,6 +198,8 @@ async function video(browser: Browser, url: string): Promise<void> {
     '-y', '-hide_banner', '-loglevel', 'error',
     '-f', 'concat', '-safe', '0', '-i', join(OUT, 'frames.txt'),
     '-vf', `scale=1920:${String(PAGE_PX)},pad=1920:${String(PAGE_PX + BAR)}:0:0:black,subtitles=${join(OUT, 'demo.srt')}:force_style='${style}',format=yuv420p`,
+    // The concat list repeats the last frame so its duration counts; -t cuts the video where the captions end.
+    '-t', String(t),
     '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '30', '-r', '12', '-tune', 'stillimage', '-movflags', '+faststart',
     join(OUT, 'demo.mp4'),
   ])
