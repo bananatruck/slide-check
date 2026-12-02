@@ -29,6 +29,18 @@ describe('companion reading order', () => {
     expect(companionOrder(lines).map((l) => l.text)).toEqual(['Title', 'Left head', 'Left body', 'Right head', 'Right body'])
   })
 
+  it('orders a slide with thousands of text lines without stalling the page', () => {
+    // Read bottom to top, the worst case for the rule; one line per 0.2 pt, as in a dense table or a scanned text layer.
+    const n = 3000
+    const lines = Array.from({ length: n }, (_, i) => line(i, `Row ${String(n - 1 - i)}`, { x0: 60, y0: (n - 1 - i) * 0.2, x1: 600, y1: (n - 1 - i) * 0.2 + 0.15 }))
+    const started = performance.now()
+    const ordered = companionOrder(lines)
+    const elapsed = performance.now() - started
+    expect(ordered.map((l) => l.text)).toEqual(Array.from({ length: n }, (_, i) => `Row ${String(i)}`))
+    // The cubic version took about a minute here; the limit leaves room for a slow, shared CI machine.
+    expect(elapsed).toBeLessThan(5000)
+  })
+
   it('leaves out artifacts such as page numbers', () => {
     expect(companionOrder([line(0, '7', { x0: 900, y0: 500, x1: 920, y1: 520 }, { artifact: true, readPosition: null })])).toEqual([])
   })

@@ -33,13 +33,22 @@ export function companionOrder(lines: readonly TextLine[]): TextLine[] {
   const read = lines.filter((l) => !l.artifact)
   const rank = (l: TextLine): number => (l.readPosition === null ? Number.MAX_SAFE_INTEGER / 2 + l.streamIndex : l.readPosition)
   const pending = [...read].sort((a, b) => rank(a) - rank(b))
+  // For each line, how many unplaced lines sit above it in its column. Counting once and updating
+  // as lines are placed keeps a slide with thousands of lines to n squared steps rather than n cubed.
+  const blockers = pending.map((candidate) => pending.filter((other) => other !== candidate && isAboveInColumn(other.box, candidate.box)).length)
+  const placed = pending.map(() => false)
   const out: TextLine[] = []
-  while (pending.length > 0) {
+  for (let step = 0; step < pending.length; step += 1) {
     // The first line in file order that has no unplaced line above it in its column.
-    const index = pending.findIndex((candidate) => !pending.some((other) => other !== candidate && isAboveInColumn(other.box, candidate.box)))
-    // The "above in column" relation has no cycles, so a free line always exists; the fallback is defensive.
-    const [next] = pending.splice(index === -1 ? 0 : index, 1)
-    if (next !== undefined) out.push(next)
+    let index = blockers.findIndex((count, i) => count === 0 && !placed[i])
+    // Boxes of zero height can sit "above" each other; then the file's order decides.
+    if (index === -1) index = placed.indexOf(false)
+    const next = pending[index] as TextLine
+    placed[index] = true
+    out.push(next)
+    pending.forEach((other, i) => {
+      if (!placed[i] && isAboveInColumn(next.box, other.box)) blockers[i] = (blockers[i] ?? 1) - 1
+    })
   }
   return out
 }
