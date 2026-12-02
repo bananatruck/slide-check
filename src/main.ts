@@ -160,7 +160,7 @@ function renderFinding(finding: Finding, index: number): HTMLLIElement {
   return h(
     'li',
     { class: 'finding', value: String(index + 1) },
-    h('p', { class: 'finding-title' }, h('span', { class: 'num', 'aria-hidden': 'true' }, String(index + 1)), h('strong', {}, CHECK_NAMES[finding.check]), finding.estimate && h('span', { class: 'tag' }, 'Estimate')),
+    h('p', { class: 'finding-title' }, h('span', { class: 'num' }, h('span', { class: 'visually-hidden' }, 'Finding '), String(index + 1)), h('strong', {}, CHECK_NAMES[finding.check]), finding.estimate && h('span', { class: 'tag' }, 'Estimate')),
     finding.text !== null && h('p', { class: 'quote' }, `"${finding.text}"`),
     h('p', { class: 'measured' }, h('span', { class: 'label' }, 'Measured: '), finding.measured),
     finding.colours !== undefined && h('p', { class: 'swatches' }, swatch('Text', hex(finding.colours.text)), swatch('Background', hex(finding.colours.background))),

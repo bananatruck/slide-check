@@ -143,6 +143,14 @@ try {
     return all.join(' / ')
   })
 
+  await test('each finding number is in the text a screen reader reads, matching the boxes named in the slide picture', async () => {
+    const alt = (await page.locator('#slide-2 img.thumb').getAttribute('alt')) ?? ''
+    const numbers = await page.locator('#slide-2 .finding .num').evaluateAll((spans) => spans.map((s) => (s.closest('[aria-hidden="true"]') === null ? s.textContent : '(hidden)')))
+    assert(alt === 'Slide 2 as rendered, with numbered boxes marking findings 1, 2.', alt)
+    assert(JSON.stringify(numbers) === JSON.stringify(['Finding 1', 'Finding 2']), numbers.join(' / '))
+    return `${alt} ${numbers.join(', ')}`
+  })
+
   await test('results page has no axe-core violations', async () => {
     const violations = await axe(page)
     assert(violations.length === 0, violations.join(', '))
