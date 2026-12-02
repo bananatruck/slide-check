@@ -3,10 +3,10 @@
 import './style.css'
 import { analyse, checkDeck, type AnalysedDeck, type CheckedSlide } from './analyse.ts'
 import { CHECK_NAMES, CHECK_ORDER, DEFAULT_SETTINGS, type CheckId, type Finding, type Settings } from './checks.ts'
-import { buildCompanion, companionHtml, companionText } from './companion.ts'
+import { buildCompanion, companionHtml, companionText, type AuthorFixes } from './companion.ts'
 import { hex } from './contrast.ts'
 import { deckBarriers } from './deck.ts'
-import { describeError } from './errors.ts'
+import { describeError, tooLarge } from './errors.ts'
 
 type Child = Node | string | null | false
 type Attrs = Record<string, string | boolean | undefined>
@@ -43,6 +43,8 @@ const preview = byId('text-preview', HTMLPreElement)
 
 let current: AnalysedDeck | null = null
 let busy = false
+/** The findings on screen, carried into the text version so its advice matches what is shown. */
+let shownFixes: AuthorFixes | null = null
 /** Files offered while a check was running, named in the status line when it ends. */
 let notOpened: string[] = []
 
@@ -104,9 +106,14 @@ function show(): void {
   renderSummary(checked, barriers)
   renderSlides(checked)
   const companion = buildCompanion(current.deck, current.slides.map((s) => s.facts), current.fileName)
-  preview.textContent = companionText(companion, current.fileName)
+  shownFixes = authorFixes(checked, barriers)
+  preview.textContent = companionText(companion, current.fileName, shownFixes)
   results.hidden = false
   status.textContent = `Done. ${plural(findingCount, 'finding')} on ${String(slidesWithFindings)} of ${plural(checked.length, 'slide')}, and ${plural(barriers.length, 'deck-level barrier')}.`
+}
+
+function authorFixes(checked: readonly CheckedSlide[], barriers: readonly { name: string; detail: string }[]): AuthorFixes {
+  return { deck: barriers, slides: checked.map((s) => ({ number: s.report.facts.pageNumber, findings: s.report.findings })) }
 }
 
 function renderSummary(checked: readonly CheckedSlide[], barriers: readonly { name: string; detail: string }[]): void {
@@ -170,6 +177,7 @@ function renderFinding(finding: Finding, index: number): HTMLLIElement {
     h('p', { class: 'measured' }, h('span', { class: 'label' }, 'Measured: '), finding.measured),
     finding.colours !== undefined && h('p', { class: 'swatches' }, swatch('Text', hex(finding.colours.text)), swatch('Background', hex(finding.colours.background))),
     h('p', { class: 'detail' }, finding.detail),
+    h('p', { class: 'fix' }, h('span', { class: 'label' }, 'How to fix it: '), finding.fix),
   )
 }
 
@@ -222,8 +230,9 @@ function download(content: string, type: string, name: string): void {
 function companionFor(): { base: string; html: string; text: string } | null {
   if (current === null) return null
   const companion = buildCompanion(current.deck, current.slides.map((s) => s.facts), current.fileName)
+  const fixes = shownFixes ?? { deck: [], slides: [] }
   const base = current.fileName.replace(/\.pdf$/i, '').replace(/[^\w.-]+/g, '-') || 'slides'
-  return { base, html: companionHtml(companion, current.fileName), text: companionText(companion, current.fileName) }
+  return { base, html: companionHtml(companion, current.fileName, fixes), text: companionText(companion, current.fileName, fixes) }
 }
 
 byId('download-html', HTMLButtonElement).addEventListener('click', () => {
@@ -236,6 +245,13 @@ byId('download-text', HTMLButtonElement).addEventListener('click', () => {
 })
 
 async function readFile(file: File): Promise<void> {
+  // Checked before the file is read, so an oversized file never fills the tab's memory.
+  const refusal = tooLarge(file.size)
+  if (refusal !== null) {
+    if (busy) notOpened.push(file.name)
+    else status.textContent = refusal
+    return
+  }
   await run(new Uint8Array(await file.arrayBuffer()), file.name)
 }
 

@@ -4,7 +4,7 @@ Project name: Slide Check
 
 Tagline: Drop in a lecture slide PDF and see, slide by slide, what a student with low vision or a screen reader cannot read, measured, never guessed.
 
-Video: https://youtu.be/GU-5YdsfdvA
+Video: https://youtu.be/GU-5YdsfdvA (recorded on 2026-12-01, before the how-to-fix advice and the author section were added; a new recording is made and will replace it)
 
 Try it out:
 
@@ -28,19 +28,27 @@ The teacher rarely knows, because the slides look fine on their own screen.
 
 ## What it does
 
-Before: a student opens the course PDF; the screen reader reads the bullet points before the slide title, says nothing about the chart, and goes silent on the quiz slide, and the grey title is unreadable from the back of the room.
-After: the teacher drops the same PDF into Slide Check and sees, for every slide, a numbered list of barriers with the measured value of each, boxed on a picture of the slide; the student gets a text version of the deck that reads in order and says where a picture has no description.
+Who struggles now: a student with low vision, and a student who uses a screen reader, who get the lecture as a PDF of the slides.
+The screen reader reads the bullet points before the slide title, says nothing about the chart, and goes silent on the quiz slide that is a picture of words; the grey title and the 11 point footnote cannot be read from the back of the room or on a phone.
+The teacher does not know, because the slides look fine on their own screen.
+
+What changes with Slide Check: the teacher drops the same PDF into the page and sees, for every slide, a numbered list of barriers with the measured value of each and how to fix it (the size or ratio to reach, which way to move the colours, where alt text and reading order are set), boxed on a picture of the slide.
+The student gets a text version of the deck that reads in order and says where a picture has no description, without waiting for the teacher to fix and export the slides again.
+
+What still needs work: it has not been tried on real lecture decks or with real screen readers, only on synthetic decks and with automated checks.
+Contrast is an estimate from rendered pixels.
+It does not read words inside pictures on slides that also have real text, and it does not fix the PDF itself: the teacher still changes the slides and exports again.
 
 The five checks:
 
-- Text too small: each line's size from the PDF text layer, scaled to a 7.5 inch tall slide, against a minimum the user sets (default 18 pt).
+- Text too small: each line's size from the PDF text layer, scaled to a 7.5 inch tall slide, against a minimum the user sets (default 18 pt); a portrait handout page is judged at its real size against 12 pt.
 - Low contrast: the slide is rendered in the browser, the text and background colours of each line are read from the pixels, and the ratio is computed with the WCAG 2 formula (4.5:1, or 3:1 for large text). This is labelled as an estimate.
 - Image with no text alternative: every image drawn on the slide, checked against the PDF's tags for alt text or a decoration mark.
 - Reading order out of place: a line a screen reader reaches after a line below it in the same column, with the full order a screen reader gets.
 - Text only in a picture: a slide with pictures and no text layer at all.
 
 The file as a whole is also checked for tags, a document language, a title, and whether any slide has a text layer at all (a scanned deck, or one whose text was turned into pictures or outlines, is said to be one rather than passed).
-The text version, as HTML or plain text, has one heading per slide, the reading order repaired, bullets as real lists, and every picture with its alt text or a note that it has none.
+The text version, as HTML or plain text, has one heading per slide, the reading order repaired, bullets as real lists, and every picture with its alt text or a note that it has none. It ends with a section for the deck's author that repeats each barrier and how to fix it.
 
 It serves two of the challenge's starting points: Understand and Interact (a readable version of the deck for screen reader users, and a list of what to fix), and Connect (the file never leaves the device, and after the first visit the page and both samples work with no network).
 
@@ -48,14 +56,13 @@ It serves two of the challenge's starting points: Understand and Interact (a rea
 
 - TypeScript and pdf.js, as a static site on GitHub Pages; there is no server.
 - pdf.js gives the text layer with marked content ids, the structure tree and the operator list. From these the app builds text lines with their box, size and weight, the order a screen reader gets them in, and every image with its position and the tag around it.
-- Contrast: the page is rendered to a canvas at about 2000 pixels wide. Inside each line's box, the most common colour is the background, and among the other common colours the one that contrasts most with it is the text, which is the solid core of the glyphs rather than their blended edges.
+- Contrast: the page is rendered to a canvas at about 2000 pixels wide. Inside each line's box, the most common colour is the background, and among the other common colours the one that contrasts most with it is the text, which is the solid core of the glyphs rather than their blended edges. When the background is a picture, a gradient or two colours, the line is read in pieces and the lowest ratio is reported.
 - The sample decks are written by a small PDF writer in the repository, byte for byte reproducible, with planted problems.
 - A service worker saves the app, pdf.js's fonts and decoders, and both samples for offline use. Character maps for Chinese, Japanese and Korean fonts are saved only once a deck has needed them, so such a deck may not open offline before that.
 - The page follows its own rules: native labelled controls, a skip link, visible focus, a status line for progress, light and dark high-contrast themes, and a one-column layout at 390 pixels wide.
-- 86 Vitest tests, including extraction from both sample decks, from a tagged PDF printed by Chromium and from small hand-written PDFs, the page's own colour contrast and the offline service worker, and a 20-check browser test of the production build in headless Chromium: the planted findings from real pixels, keyboard-only use, axe-core in light and dark themes, phone width, the download and its axe-core result, no request to another origin, and offline use.
+- 102 Vitest tests, including extraction from both sample decks, from a tagged PDF printed by Chromium and from small hand-written PDFs, the page's own colour contrast and the offline service worker, and a 21-check browser test of the production build in headless Chromium: the planted findings from real pixels, advice on every finding and in the download, keyboard-only use, axe-core in light and dark themes, phone width, the download and its axe-core result, no request to another origin, and offline use.
 
-AI use: AI coding agents built this project, directed by Kesh, who chose the idea and what ships.
-Tools: Claude (Opus 5.5 agents, with a Fable 5.2 planner).
+How it was made: Slide Check was built by AI coding agents directed by the author, Kesh, and all of it, code, text, sample decks and media, was created on or after 2026-12-01, inside the event's submission window, with no pre-existing code.
 The app itself uses no AI model.
 
 ## Challenges we ran into
@@ -85,4 +92,10 @@ A PDF knows less than it looks like it knows: whether a picture is decoration, w
 - It does not grade alt text, read pictures, or fix the PDF.
 - The two sample decks and the Chromium test file are synthetic; it has not yet been tried on real lecture decks or with a real screen reader.
 
-Slide Check is MIT licensed. pdf.js is Apache-2.0; every third-party part and its licence is listed in the README.
+## Sample decks and credits
+
+The sample decks are synthetic: a script in the repository writes them, and every word, number and chart in them is made up for this demo. No real lecture slides or student material were used.
+
+Slide Check is MIT licensed.
+It is built on pdf.js by Mozilla (Apache-2.0), which also ships the standard fonts, character maps, colour profile and image decoders the site serves, each under its own licence; the README lists every part with its licence, and the licence files are copied into the built site.
+Vite, Vitest, TypeScript, ESLint, Playwright and axe-core are used only to build and test it.

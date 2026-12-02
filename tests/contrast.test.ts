@@ -102,6 +102,21 @@ describe('estimating text and background colour from pixels', () => {
     expect(sample.kind === 'measured' && sample.busyBackground).toBe(true)
   })
 
+  it('does not take a second background colour for the text, and reports the background the text contrasts least with', () => {
+    // Grey text across a line whose left half is white and right half navy, like a title that runs
+    // off a banner. By hand: #888888 on white is 3.54:1 and on navy 4.65:1.
+    const grey: Rgb = [0x88, 0x88, 0x88]
+    for (const [left, right] of [[[255, 255, 255], [0, 0, 128]], [[0, 0, 128], [255, 255, 255]]] as [Rgb, Rgb][]) {
+      const px = canvas(W, H, left)
+      paint(px, W, 55, 0, 45, H, right)
+      for (let i = 0; i < 8; i += 1) paint(px, W, 3 + i * 12, 8, 3, 24, grey)
+      const sample = estimateTextColours(px, W, H, box)
+      expect(sample.kind === 'measured' && sample.text).toEqual(grey)
+      expect(sample.kind === 'measured' && sample.background).toEqual([255, 255, 255])
+      expect(sample.kind === 'measured' && sample.ratio).toBeCloseTo(3.54, 2)
+    }
+  })
+
   it('returns empty for a box with no pixels', () => {
     const px = canvas(W, H, [255, 255, 255])
     expect(estimateTextColours(px, W, H, { x0: 10, y0: 10, x1: 10, y1: 30 }).kind).toBe('empty')

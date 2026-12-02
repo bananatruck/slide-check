@@ -3,8 +3,8 @@
 Find the slides your students cannot read, before the lecture.
 
 Slide Check is a web page that takes a lecture slide deck saved as PDF and lists, slide by slide, the reading barriers it puts up: text too small to read when projected or on a phone, low contrast, pictures with no text alternative, a reading order that scrambles for a screen reader, and slides whose words exist only as a picture.
-Every finding shows the slide, a numbered box where the problem is, and the measured value.
-It also builds a plain text version of the deck, one heading per slide, that a screen reader handles well and that can be saved and read offline.
+Every finding shows the slide, a numbered box where the problem is, the measured value, and how to fix it: the size or ratio to reach, which way to change the colours, or where alt text and reading order are set.
+It also builds a plain text version of the deck, one heading per slide, that a screen reader handles well and that can be saved and read offline; it ends with a section for the deck's author that repeats each finding and how to fix it.
 
 The PDF never leaves the browser tab: there is no server, no upload, no account and no analytics.
 After the first visit the page and both sample decks work with no network at all.
@@ -24,7 +24,7 @@ A deck of your own whose fonts need a character map (CMap, used mostly by Chines
 
 | Check | Measured from | Rule |
 |---|---|---|
-| Text too small | The size of every text line in the PDF's text layer, scaled to a standard 7.5 inch tall slide | Below the minimum in Settings (default 18 pt, a common rule of thumb for projected slides) |
+| Text too small | The size of every text line in the PDF's text layer, scaled to a standard 7.5 inch tall slide | Below the minimum in Settings (default 18 pt, a common rule of thumb for projected slides). A portrait page is judged as a printed handout instead: real size, at least 12 pt, the minimum in clear print guidance |
 | Low contrast | The slide rendered in the browser; the text colour and the background colour behind each line are read from the pixels | WCAG 2 contrast ratio: at least 4.5:1, or 3:1 for large text (18 pt, or 14 pt bold) |
 | Image with no text alternative | Every image drawn on the slide (the PDF operator list), checked against the PDF's structure tags | Needs `/Alt` text on its tag, or an Artifact mark that says it is decoration |
 | Reading order out of place | The order a screen reader gets (the tag order, or the order text is written in the file when there are no tags) against where each line sits | A line read after a line below it in the same column |
@@ -39,9 +39,10 @@ Where a finding has a value that is estimated rather than read exactly from the 
 - **Decoration.** Whether an untagged picture is decoration is something only its author knows. A tagged PDF can say so with an Artifact mark, and only then is it trusted.
 - **Quality of alt text.** Alt text that exists is shown in full for a person to judge. It is not graded.
 - **Words inside pictures.** There is no text recognition. A slide with no text layer and a picture is flagged; a picture of words on a slide that also has real text is not.
-- **Contrast is an estimate.** It is measured on pixels rendered in the browser. Anti-aliasing, very thin fonts, gradients and photos all move the number. When no single colour covers half of a line's box, the finding says the background is busy and that the ratio is against its most common colour. Text hidden under another object, or invisible text (as in scanned slides with a hidden text layer), is measured against whatever is drawn on top, and lines where no text colour stands out, or with a size of zero, are listed in a note as not visible, and neither their size nor their contrast is judged.
+- **Contrast is an estimate.** It is measured on pixels rendered in the browser. Anti-aliasing, very thin fonts, gradients and photos all move the number. When no single colour covers half of a line's box (a picture, a gradient, or a line that runs off a coloured banner), the line is read in pieces and the finding gives the lowest ratio found along it, marked "about". Very thin or light fonts can read lower than they are, because their strokes are only partly covered by whole pixels. Text hidden under another object, or invisible text (as in scanned slides with a hidden text layer), is measured against whatever is drawn on top, and lines where no text colour stands out, or with a size of zero, are listed in a note as not visible, and neither their size nor their contrast is judged.
 - **Projected size depends on the room.** The size check uses one stated rule that the user can change.
 - **Reading order.** The rule catches a line read after a line below it in the same column, such as a title read last. It does not judge the order of separate columns or of text boxes that sit side by side.
+- **Hyphenated words in the text version.** A word split by a hyphen at the end of a line is joined again when the next line in the same column starts with a lower-case letter. A compound split at its own hyphen, such as "run-" and "off", loses its hyphen.
 - **Repaired order in the text version.** The text version keeps the file's order except that a line above another line in the same column comes first. Slides where this changed the order are marked in the text version.
 - It reports problems; it does not fix the PDF. Fixes belong in the original slides, then a fresh export.
 - It reads PDF only. Export PowerPoint, Keynote or Google Slides decks to PDF first, with the option for accessibility tags turned on where there is one.
@@ -62,7 +63,7 @@ pnpm size         # size of dist/: the scripts, and what the first visit saves f
 ```
 
 The browser test needs a Chromium: set `CHROMIUM_PATH` to one, or run `pnpm exec playwright-core install chromium` first.
-It checks the planted findings from real rendered pixels, keyboard-only use (including that focus stays put when a file cannot be read), that each finding's number is read out, axe-core in light and dark colour schemes, the 390 pixel layout, the text version download and its axe-core result, that a file dropped during a check is named rather than lost, that no request goes to another origin, and that the page works offline after the first load.
+It checks the planted findings from real rendered pixels, keyboard-only use (including that focus stays put when a file cannot be read), that each finding's number is read out, axe-core in light and dark colour schemes, the 390 pixel layout, that every finding says how to fix it and the download carries the same advice, the text version download and its axe-core result, that a file dropped during a check is named rather than lost, that no request goes to another origin, and that the page works offline after the first load.
 
 `pnpm samples` rewrites the two sample decks in `public/samples/` from `scripts/lib/decks.ts`; a test fails if the committed files differ from what the generator writes.
 `scripts/make-chromium-fixture.ts` writes `tests/fixtures/chromium-slides.pdf`, a tagged PDF printed by Chromium from made-up HTML slides, so the extractor is also tested against a real PDF producer with embedded subset fonts.
@@ -71,9 +72,9 @@ It checks the planted findings from real rendered pixels, keyboard-only use (inc
 ## How it works
 
 1. `src/extract.ts` reads each page with pdf.js: the text layer (with marked content ids), the structure tree, and the operator list. It groups text into lines with their box, size, weight and the position a screen reader reads them in, and lists every image with the transform it is drawn under and the tag around it.
-2. `src/render.ts` renders the page to a canvas at about 2000 pixels on its long side. For each line, `src/contrast.ts` groups the pixels in the middle half of its box by colour (the top and bottom quarters, where an underline, a rule or the next line can sit, are left out); the most common colour is the background, and among the other common colours the one with the highest contrast to it is the text colour, which is the solid core of the glyphs rather than their blended edges. The ratio is the WCAG 2 formula.
-3. `src/checks.ts` turns those measurements into findings, each with its measured value, and `src/deck.ts` adds the file-level ones.
-4. `src/companion.ts` builds the text version as HTML (headings, paragraphs, lists, pictures with their alt text) and as plain text, escaping everything taken from the PDF.
+2. `src/render.ts` renders the page to a canvas at about 2000 pixels on its long side. For each line, `src/contrast.ts` groups the pixels in the middle half of its box by colour (the top and bottom quarters, where an underline, a rule or the next line can sit, are left out); the most common colour is the background, and among the other common colours the one with the highest contrast to it is the text colour, which is the solid core of the glyphs rather than their blended edges. When no colour covers half the box, the same is done in pieces about two band heights wide, the text colour is the one most pieces agree on, and the lowest ratio of any piece is reported. The ratio is the WCAG 2 formula.
+3. `src/checks.ts` turns those measurements into findings, each with its measured value and how to fix it, and `src/deck.ts` adds the file-level ones.
+4. `src/companion.ts` builds the text version as HTML (headings, paragraphs, lists, pictures with their alt text) and as plain text, escaping everything taken from the PDF, with the findings and their fixes in a closing section for the author.
 5. `scripts/vite-offline.ts` serves pdf.js's fonts, colour profile, CMaps and WebAssembly decoders from the site itself, and writes a service worker that saves the app and both samples for offline use. The page itself comes from the network when it answers within 4 seconds, and from the saved copy when offline or when the network hangs. CMaps, which only some fonts need, are saved the first time they are used.
 
 Standard PDF fonts are rendered from the fonts shipped with pdf.js rather than system fonts, so the pixels measured are the same on every machine.
@@ -90,19 +91,17 @@ The service worker saves all of it, with pdf.js's fonts and decoders and both sa
 ## Status
 
 Working prototype, built in one session.
-Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 86 tests in 12 files and `pnpm e2e` runs 20 browser checks, all passing.
+Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 102 tests in 12 files and `pnpm e2e` runs 21 browser checks, all passing.
 Not yet tried on real lecture decks exported from PowerPoint, Keynote or Google Slides; the samples are synthetic and the third test file is printed by Chromium.
 
 ## What still needs work
 
 Known gaps in the code, each found by reading or testing it, not yet fixed:
 
-- **Vertical text.** `itemBox` in `src/extract.ts` lays every text run out horizontally, so a run of vertical text (as in some Japanese slides) gets a box of the wrong shape, and its contrast is sampled in the wrong place.
-- **Pictures inside annotations.** The image walk in `src/extract.ts` follows the page's own transforms but not the placement pdf.js gives annotation appearances, such as stamps, so a picture drawn by an annotation can be missed or boxed in the wrong place.
-- **Hyphenated words.** A word split by a hyphen at the end of a line stays split in the text version (`src/companion.ts`).
 - **Work on the main thread.** pdf.js parses the file in its worker, but drawing each slide onto a canvas, reading its pixels and grouping the colours behind each line run on the page's main thread, one slide at a time. It has not been timed on an old phone.
-- **Very large files.** There is no size limit: a deck is read into memory whole before it is checked.
-- **Pages that are not slides.** Sizes are scaled by the page's short side to a 7.5 inch tall slide, so a portrait handout page is judged as if it were a slide.
+- **Very large files.** A deck is read into memory whole before it is checked, so files over 200 MB are turned away with a message before they are read. How large a deck a given phone can check below that limit has not been measured.
+- **Pages that are not slides.** A portrait page is judged as a printed handout, at its real size against 12 pt. A landscape page that is really a document, not a slide, is still judged as a slide.
+- **Vertical text with its own glyph placement.** A vertical run is boxed as a column centred on the pen, the PDF default; a font that sets its own vertical metrics (/W2 or /DW2) may be boxed a little off.
 - **Offline character maps.** See the size section: a deck needing a character map that was never used online may not open offline.
 - **Real decks and real screen readers.** See Status.
 

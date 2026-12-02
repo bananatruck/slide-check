@@ -14,10 +14,11 @@ Drop a lecture slide deck saved as PDF into a web page and get, for every slide,
 Every finding is computed from the file and shown with the slide thumbnail, a numbered box on the thumbnail where the finding has a position, and the measured value.
 Nothing is guessed.
 Where a value is an estimate, the finding says so and says why.
+Every finding also says how to fix it, in plain words, with the number to reach where there is one.
 
 | Check | What is measured | Rule used | Source of the number |
 |---|---|---|---|
-| Small text | Height of each text run, scaled to a standard 7.5 inch tall slide | Below the minimum size the user sets (default 18 pt) | The PDF text layer (pdf.js `getTextContent`) |
+| Small text | Height of each text run, scaled to a standard 7.5 inch tall slide | Below the minimum size the user sets (default 18 pt); a portrait page is a printed handout, judged at its real size against 12 pt | The PDF text layer (pdf.js `getTextContent`) |
 | Low contrast | Contrast ratio between the text colour and the background colour behind it | WCAG 2 contrast ratio formula; below 4.5:1, or 3:1 for large text | Pixels of the slide rendered in the browser (an estimate, see limits) |
 | Image with no text alternative | Images drawn on the slide that are not inside a tagged Figure with `/Alt` text and not marked as decoration | Every drawn image needs a text alternative or an Artifact mark | The PDF operator list and structure tree |
 | Scrambled reading order | Pairs of text lines where the lower line, in the same column, is read before the upper one | Any such pair | The order a screen reader gets (the tag order when the PDF is tagged, the content stream order when it is not) compared with positions on the slide |

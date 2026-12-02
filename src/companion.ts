@@ -1,8 +1,9 @@
 // Builds the companion text version of a deck: one heading per slide, the slide's text in a
 // sensible reading order, and every non-decorative picture with its alt text or a marker.
 
-import { isAboveInColumn } from './checks.ts'
+import { CHECK_NAMES, isAboveInColumn, type Finding } from './checks.ts'
 import type { Rect } from './contrast.ts'
+import type { DeckBarrier } from './deck.ts'
 import type { DeckFacts, SlideFacts, TextLine } from './extract.ts'
 
 export type Block =
@@ -22,6 +23,21 @@ export interface Companion {
   readonly language: string
   readonly slides: readonly CompanionSlide[]
 }
+
+/** The barriers found, for an appendix that tells the deck's author what to fix. */
+export interface AuthorFixes {
+  readonly deck: readonly DeckBarrier[]
+  readonly slides: readonly { readonly number: number; readonly findings: readonly Finding[] }[]
+}
+
+const AUTHOR_HEADING = 'For the author: barriers found and how to fix them'
+const NOTHING_FOUND = 'These checks found no barriers in this deck.'
+
+// A word split across two lines: a lower-case letter and a hyphen end one line, and the next line in
+// the same column starts with a lower-case letter. A compound split at its own hyphen ("run-" and
+// "off") loses the hyphen this way; that is rarer in slide text than a word broken by hyphenation.
+const SPLIT_END = /\p{Ll}-$/u
+const SPLIT_START = /^\p{Ll}/u
 
 const BULLET = /^[-•▪●◦–*]\s+/
 
@@ -65,12 +81,24 @@ export function companionSlide(facts: SlideFacts): CompanionSlide {
   // The title is the first line among those with the largest size.
   const largest = Math.max(0, ...ordered.map((l) => l.size))
   const titleLine = ordered.find((l) => l.size === largest) ?? null
-  const blocks: Block[] = ordered
-    .filter((l) => l !== titleLine)
-    .map((l) => ({ kind: 'line', text: l.text.replace(BULLET, ''), bullet: BULLET.test(l.text) }) as const)
+  // Each block keeps the first line it came from, for placing pictures.
+  const rest: TextLine[] = []
+  const blocks: Block[] = []
+  for (const l of ordered) {
+    if (l === titleLine) continue
+    const bullet = BULLET.test(l.text)
+    const text = l.text.replace(BULLET, '')
+    const previous = blocks[blocks.length - 1]
+    const previousLine = rest[rest.length - 1]
+    if (!bullet && previous?.kind === 'line' && previousLine !== undefined && SPLIT_END.test(previous.text) && SPLIT_START.test(text) && overlapsColumn(previousLine.box, l.box)) {
+      blocks[blocks.length - 1] = { ...previous, text: previous.text.slice(0, -1) + text }
+      continue
+    }
+    rest.push(l)
+    blocks.push({ kind: 'line', text, bullet })
+  }
 
   // Pictures go before the first remaining line that starts below the picture's top in its column.
-  const rest = ordered.filter((l) => l !== titleLine)
   const pictures = facts.images.filter((i) => i.status !== 'decorative')
   const inserts = pictures.map((image) => {
     const at = rest.findIndex((l) => l.box.y0 >= image.box.y0 && overlapsColumn(l.box, image.box))
@@ -105,7 +133,45 @@ function slideHeading(slide: CompanionSlide): string {
   return slide.title === null ? `Slide ${String(slide.number)}` : `Slide ${String(slide.number)}: ${slide.title}`
 }
 
-export function companionHtml(companion: Companion, sourceName: string): string {
+function authorHtml(fixes: AuthorFixes): string {
+  const parts = [`<section>\n<h2>${AUTHOR_HEADING}</h2>`]
+  const slides = fixes.slides.filter((s) => s.findings.length > 0)
+  if (fixes.deck.length === 0 && slides.length === 0) parts.push(`<p>${NOTHING_FOUND}</p>`)
+  if (fixes.deck.length > 0) {
+    parts.push('<h3>The deck as a whole</h3>\n<ul>')
+    for (const b of fixes.deck) parts.push(`<li><strong>${escapeHtml(b.name)}:</strong> ${escapeHtml(b.detail)}</li>`)
+    parts.push('</ul>')
+  }
+  for (const slide of slides) {
+    parts.push(`<h3>Slide ${String(slide.number)}</h3>\n<ol>`)
+    for (const f of slide.findings) {
+      const quoted = f.text === null ? '' : `: ${escapeHtml(`"${f.text}"`)}`
+      parts.push(`<li>\n<p dir="auto"><strong>${CHECK_NAMES[f.check]}</strong>${f.estimate ? ' (estimate)' : ''}${quoted}</p>\n<p><strong>Measured:</strong> ${escapeHtml(f.measured)}</p>\n<p><strong>How to fix it:</strong> ${escapeHtml(f.fix)}</p>\n</li>`)
+    }
+    parts.push('</ol>')
+  }
+  parts.push('</section>')
+  return parts.join('\n')
+}
+
+function authorText(fixes: AuthorFixes): string[] {
+  const out = ['', '', AUTHOR_HEADING, '']
+  const slides = fixes.slides.filter((s) => s.findings.length > 0)
+  if (fixes.deck.length === 0 && slides.length === 0) out.push(NOTHING_FOUND)
+  if (fixes.deck.length > 0) {
+    out.push('The deck as a whole')
+    for (const b of fixes.deck) out.push(`- ${b.name}: ${b.detail}`)
+  }
+  for (const slide of slides) {
+    out.push('', `Slide ${String(slide.number)}`)
+    slide.findings.forEach((f, i) => {
+      out.push(`${String(i + 1)}. ${CHECK_NAMES[f.check]}${f.estimate ? ' (estimate)' : ''}${f.text === null ? '' : `: "${f.text}"`}`, `   Measured: ${f.measured}`, `   How to fix it: ${f.fix}`)
+    })
+  }
+  return out
+}
+
+export function companionHtml(companion: Companion, sourceName: string, fixes?: AuthorFixes): string {
   const parts: string[] = []
   for (const slide of companion.slides) {
     parts.push(`<section>\n<h2 dir="auto">${escapeHtml(slideHeading(slide))}</h2>`)
@@ -124,6 +190,7 @@ export function companionHtml(companion: Companion, sourceName: string): string 
     if (inList) parts.push('</ul>')
     parts.push('</section>')
   }
+  if (fixes !== undefined) parts.push(authorHtml(fixes))
   return `<!DOCTYPE html>
 <html lang="${escapeHtml(companion.language)}">
 <head>
@@ -147,7 +214,7 @@ ${parts.join('\n')}
 `
 }
 
-export function companionText(companion: Companion, sourceName: string): string {
+export function companionText(companion: Companion, sourceName: string, fixes?: AuthorFixes): string {
   const out: string[] = [`${companion.title} (text version)`, '', `Made by Slide Check from ${sourceName}. ${ORDER_NOTE}`]
   for (const slide of companion.slides) {
     out.push('', '', slideHeading(slide), '')
@@ -158,5 +225,6 @@ export function companionText(companion: Companion, sourceName: string): string 
       else out.push(block.bullet ? `- ${block.text}` : block.text)
     }
   }
+  if (fixes !== undefined) out.push(...authorText(fixes))
   return out.join('\n') + '\n'
 }

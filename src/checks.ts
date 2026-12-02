@@ -1,6 +1,6 @@
 // The five checks. Each turns measured facts into findings that carry the measured value.
 
-import { hex, type ColourSample, type Rect, type Rgb } from './contrast.ts'
+import { hex, relativeLuminance, type ColourSample, type Rect, type Rgb } from './contrast.ts'
 import type { SlideFacts, SlideImage, TextLine } from './extract.ts'
 
 export type CheckId = 'small-text' | 'low-contrast' | 'image-no-alt' | 'reading-order' | 'text-in-picture'
@@ -23,8 +23,10 @@ export interface Finding {
   readonly text: string | null
   /** The measured value, in words. */
   readonly measured: string
-  /** What the number means and what to do. */
+  /** What the number means for a reader. */
   readonly detail: string
+  /** How to fix it, in plain words, with the number to reach where there is one. */
+  readonly fix: string
   /** True when the value is an estimate rather than read exactly from the file. */
   readonly estimate: boolean
   readonly colours?: { readonly text: Rgb; readonly background: Rgb }
@@ -53,8 +55,20 @@ export function fmt(n: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
 }
 
-/** Size scaled to a standard 7.5 inch tall slide, so a big page with big text is not flagged. */
+/** Smallest text size on a printed handout page, in real points (clear print guidance asks for 12 to 14 pt). */
+export const HANDOUT_MIN_SIZE = 12
+
+/** A page taller than it is wide is a handout or a document page read in the hand, not a projected slide. */
+export function isHandout(facts: Pick<SlideFacts, 'width' | 'height'>): boolean {
+  return facts.height > facts.width
+}
+
+/**
+ * Size scaled to a standard 7.5 inch tall slide, so a big page with big text is not flagged.
+ * A portrait handout page is not scaled: it is read at its real size.
+ */
 export function equivalentSize(size: number, facts: Pick<SlideFacts, 'width' | 'height'>): number {
+  if (isHandout(facts)) return size
   const shortSide = Math.min(facts.width, facts.height)
   return shortSide > 0 ? (size * STANDARD_SLIDE_HEIGHT) / shortSide : size
 }
@@ -62,6 +76,10 @@ export function equivalentSize(size: number, facts: Pick<SlideFacts, 'width' | '
 /** WCAG treats text of at least 18 pt, or 14 pt bold, as large; large text needs 3:1 instead of 4.5:1. */
 export function isLargeText(equivalent: number, bold: boolean): boolean {
   return equivalent >= 18 || (bold && equivalent >= 14)
+}
+
+function quote(text: string): string {
+  return text.length > 40 ? `${text.slice(0, 37)}...` : text
 }
 
 function ordinal(n: number): string {
@@ -103,10 +121,23 @@ export function isPainted(line: TextLine, samples: ReadonlyMap<number, ColourSam
 
 function smallText(facts: SlideFacts, settings: Settings, samples: ReadonlyMap<number, ColourSample>): Finding[] {
   const standard = Math.abs(Math.min(facts.width, facts.height) - STANDARD_SLIDE_HEIGHT) < 0.5
+  const handout = isHandout(facts)
+  const minimum = handout ? HANDOUT_MIN_SIZE : settings.minSize
   return facts.lines.flatMap((line) => {
     if (!isPainted(line, samples)) return []
     const equivalent = equivalentSize(line.size, facts)
-    if (equivalent >= settings.minSize - 0.05) return []
+    if (equivalent >= minimum - 0.05) return []
+    if (handout) {
+      return [{
+        check: 'small-text' as const,
+        box: line.box,
+        text: line.text,
+        measured: `${fmt(line.size)} pt on a portrait page, judged as a printed handout; the minimum for handouts is ${fmt(HANDOUT_MIN_SIZE)} pt`,
+        detail: 'Hard to read on paper for many readers, and on a phone.',
+        fix: `Make this text at least ${fmt(HANDOUT_MIN_SIZE)} pt. Clear print guidance for printed documents asks for at least 12 pt, and 14 pt is better; or move the text to a separate page of notes.`,
+        estimate: false,
+      }]
+    }
     const measured = standard
       ? `${fmt(line.size)} pt; the minimum set is ${fmt(settings.minSize)} pt`
       : `${fmt(line.size)} pt on this page size, like ${fmt(equivalent)} pt on a 7.5 inch tall slide; the minimum set is ${fmt(settings.minSize)} pt`
@@ -115,7 +146,8 @@ function smallText(facts: SlideFacts, settings: Settings, samples: ReadonlyMap<n
       box: line.box,
       text: line.text,
       measured,
-      detail: 'Hard to read from the back of a room or on a phone. Make it larger, or move it to the notes or a handout.',
+      detail: 'Hard to read from the back of a room or on a phone.',
+      fix: `Make this text at least ${standard ? `${fmt(settings.minSize)} pt` : `${fmt((settings.minSize * Math.min(facts.width, facts.height)) / STANDARD_SLIDE_HEIGHT)} pt on this page size (${fmt(settings.minSize)} pt on a 7.5 inch tall slide)`}. That is the minimum set under Settings (18 pt by default, a common rule of thumb for text projected in a room); or move the text to the speaker notes or a handout.`,
       estimate: false,
     }]
   })
@@ -137,9 +169,9 @@ function lowContrast(facts: SlideFacts, samples: ReadonlyMap<number, ColourSampl
     const needed = large ? 3 : 4.5
     if (sample.ratio >= needed) continue
     // Rounded down, so a ratio that fails is never shown as the threshold it fails (4.497 as 4.50).
-    // On a busy background the ratio varies along the line, so it gets one decimal and "about".
+    // On a busy background the ratio varies along the line, so it gets one decimal and "about", and is the lowest found.
     const value = sample.busyBackground
-      ? `about ${(Math.floor(sample.ratio * 10) / 10).toFixed(1)}:1 against the most common background colour`
+      ? `about ${(Math.floor(sample.ratio * 10) / 10).toFixed(1)}:1 where the line has the least contrast`
       : `${(Math.floor(sample.ratio * 100) / 100).toFixed(2)}:1`
     findings.push({
       check: 'low-contrast',
@@ -147,8 +179,9 @@ function lowContrast(facts: SlideFacts, samples: ReadonlyMap<number, ColourSampl
       text: line.text,
       measured: `${value}, text ${hex(sample.text)} on ${hex(sample.background)}; ${large ? 'large' : 'normal'} text needs ${fmt(needed)}:1`,
       detail: sample.busyBackground
-        ? 'Estimated from the rendered slide. The background behind this text is a picture or gradient, so the ratio varies along the line; this is the ratio against its most common colour.'
-        : 'Estimated from the rendered slide by the WCAG 2 formula. Use a darker text colour or a lighter background (or the reverse).',
+        ? 'Estimated from the rendered slide. The background behind this text is a picture, a gradient or more than one colour, so the ratio varies along the line; this is the lowest found.'
+        : 'Estimated from the rendered slide by the WCAG 2 formula.',
+      fix: contrastFix(sample.text, sample.background, value.replace(/ where.*$/, ''), needed, large),
       estimate: true,
       colours: { text: sample.text, background: sample.background },
     })
@@ -156,22 +189,30 @@ function lowContrast(facts: SlideFacts, samples: ReadonlyMap<number, ColourSampl
   return { findings, unmeasured, busy }
 }
 
-const IMAGE_ADVICE = 'Add alt text in the slide software and export a tagged PDF; mark purely decorative pictures as decorative.'
+/** Which way to move the colours: a text lighter than its background gets lighter still. */
+function contrastFix(text: Rgb, background: Rgb, value: string, needed: number, large: boolean): string {
+  const lightText = relativeLuminance(text) > relativeLuminance(background)
+  const way = lightText ? 'Make the text lighter or the background darker' : 'Make the text darker or the background lighter'
+  const larger = large ? '' : ' Text of 18 pt or more, or 14 pt bold, needs only 3:1.'
+  return `This text measures ${value} and needs at least ${fmt(needed)}:1. ${way} until the ratio is at least ${fmt(needed)}:1, and check again.${larger}`
+}
+
+const IMAGE_FIX = 'In the slide software, add alt text to the picture: in PowerPoint and in Google Slides, right-click the picture and choose the alt text command. Say what the picture shows that matters for the lesson, in a sentence or two. If it is only decoration, mark it as decorative instead. The alt text reaches the PDF only if the PDF is exported with tags (in PowerPoint, the PDF option "Document structure tags for accessibility"), so export again with tags turned on.'
 
 function imageFinding(image: SlideImage, tagged: boolean): Finding {
   let measured: string
   let detail: string
   if (!tagged) {
     measured = 'This page has no structure tags, so no image on it can carry a text alternative'
-    detail = `A screen reader user hears nothing, or only "image", here. ${IMAGE_ADVICE}`
+    detail = 'A screen reader user hears nothing, or only "image", here.'
   } else if (!image.inTag) {
     measured = 'This image is outside the tags: it has no /Alt text and is not marked as decoration'
-    detail = `Screen readers usually skip content outside the tags, so if this picture carries meaning, that meaning is lost. ${IMAGE_ADVICE}`
+    detail = 'Screen readers usually skip content outside the tags, so if this picture carries meaning, that meaning is lost.'
   } else {
     measured = image.emptyAlt ? 'The tag around this image has an empty /Alt' : 'This image is inside a tag with no /Alt text'
-    detail = `A screen reader user hears nothing, or only "image", here. ${IMAGE_ADVICE}`
+    detail = 'A screen reader user hears nothing, or only "image", here.'
   }
-  return { check: 'image-no-alt', box: image.box, text: null, measured, detail, estimate: false }
+  return { check: 'image-no-alt', box: image.box, text: null, measured, detail, fix: IMAGE_FIX, estimate: false }
 }
 
 function readingOrder(facts: SlideFacts): Finding[] {
@@ -182,7 +223,8 @@ function readingOrder(facts: SlideFacts): Finding[] {
     box: line.box,
     text: line.text,
     measured: `Read ${ordinal((line.readPosition ?? 0) + 1)} of ${String(readCount)}, after ${String(before.length)} line${before.length === 1 ? '' : 's'} below it in the same column`,
-    detail: `A screen reader follows ${source}. Fix the order in the slide software (in PowerPoint, the Selection Pane or the Reading Order pane) and export again.`,
+    detail: `A screen reader follows ${source}.`,
+    fix: `Move "${quote(line.text)}" before "${quote(before[0]?.text ?? '')}" in the slide's reading order (in PowerPoint, the Reading Order pane), then export the PDF again.`,
     estimate: false,
   }))
 }
@@ -198,7 +240,8 @@ function textInPicture(facts: SlideFacts): Finding[] {
     box: largest.box,
     text: null,
     measured: `No text layer on this slide; ${String(pictures.length)} picture${pictures.length === 1 ? '' : 's'}, the largest covering ${String(Math.round(area * 100))}% of the slide`,
-    detail: 'Any words on this slide are pixels, so a screen reader cannot read them, nobody can search or copy them, and they blur when enlarged. Retype them as real text. This tool does not read the picture itself, so it cannot say whether it holds words.',
+    detail: 'Any words on this slide are pixels, so a screen reader cannot read them, nobody can search or copy them, and they blur when enlarged. This tool does not read the picture itself, so it cannot say whether it holds words.',
+    fix: 'Type the words as real text on the slide, in a text box, and keep the picture only for what is not words. If the picture must stay as it is, such as a photo of a whiteboard, give it alt text that carries its words.',
     estimate: false,
   }]
 }
@@ -232,7 +275,8 @@ export function checkSlide(facts: SlideFacts, samples: ReadonlyMap<number, Colou
   const hidden = facts.lines.filter((l) => !isPainted(l, samples)).length
   if (hidden > 0) notes.push(`${hidden === 1 ? '1 line of text is' : `${String(hidden)} lines of text are`} in the file but not visible on the slide (zero size, or no ink in the rendered pixels, as in the hidden text layer of scanned slides), so ${hidden === 1 ? 'its' : 'their'} size and contrast were not judged.`)
   if (contrast.unmeasured > 0) notes.push(`Contrast could not be measured for ${String(contrast.unmeasured)} line${contrast.unmeasured === 1 ? '' : 's'}.`)
-  if (contrast.busy > 0) notes.push(`${String(contrast.busy)} line${contrast.busy === 1 ? ' sits' : 's sit'} on a picture or gradient; ${contrast.busy === 1 ? 'its' : 'their'} contrast is measured against the most common background colour only.`)
+  if (contrast.busy > 0) notes.push(`${String(contrast.busy)} line${contrast.busy === 1 ? ' sits' : 's sit'} on a picture, a gradient or more than one colour; ${contrast.busy === 1 ? 'its' : 'their'} contrast is the lowest found along the line.`)
+  if (isHandout(facts) && facts.lines.length > 0) notes.push(`This page is portrait, so it is judged as a printed handout: text at its real size, with a minimum of ${fmt(HANDOUT_MIN_SIZE)} pt instead of the slide minimum.`)
   if (facts.lines.length === 0 && facts.images.length === 0) notes.push('This slide has no text and no pictures.')
   return { facts, findings, notes }
 }

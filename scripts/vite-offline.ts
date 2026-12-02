@@ -46,8 +46,10 @@ const NAVIGATION_TIMEOUT_MS = 4000
 // No skipWaiting: a new version waits until no open page uses the old one. Taking over at once
 // would delete the old version's files, such as its pdf.js worker, from under a page still open.
 // The page itself is always fetched from the network first, so a new deploy is seen on the next load.
+// Files are saved with cache: 'reload', straight from the server: a copy from the browser's HTTP cache
+// could be an older index.html that names files this version does not save.
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)))
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE.map((url) => new Request(url, { cache: 'reload' })))))
 })
 
 self.addEventListener('activate', (event) => {

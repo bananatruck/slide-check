@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeError, NoPagesError } from '../src/errors.ts'
+import { describeError, MAX_FILE_BYTES, NoPagesError, tooLarge } from '../src/errors.ts'
 import { extractDeck } from '../src/extract.ts'
 import { openPdf } from './helpers/node-pdf.ts'
 
@@ -27,5 +27,15 @@ describe('messages for files that cannot be checked', () => {
   it('passes on the reason for anything else', () => {
     expect(describeError(new Error('Invalid page request.'))).toBe('The deck could not be checked: Invalid page request.')
     expect(describeError('odd')).toBe('The deck could not be checked: odd')
+  })
+})
+
+describe('the file size limit', () => {
+  it('turns away a file over the stated limit before it is read into memory, saying its size and what to do', () => {
+    expect(MAX_FILE_BYTES).toBe(200 * 1024 * 1024)
+    expect(tooLarge(MAX_FILE_BYTES)).toBeNull()
+    expect(tooLarge(5 * 1024 * 1024)).toBeNull()
+    expect(tooLarge(MAX_FILE_BYTES + 1)).toBe('This file is 200.0 MB, larger than the 200 MB this page can check: the whole file has to be held in this tab\'s memory. Export the slides again with pictures compressed, or split the deck into parts, and check each part.')
+    expect(tooLarge(650 * 1024 * 1024)).toMatch(/^This file is 650\.0 MB,/)
   })
 })

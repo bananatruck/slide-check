@@ -41,7 +41,7 @@ export type ColourSample =
       readonly ratio: number
       /** Share of the box covered by the background colour, 0 to 1. */
       readonly backgroundShare: number
-      /** True when no single colour covers half the box, so the background is a picture or gradient. */
+      /** True when no single colour covers half the box, so the background is a picture, a gradient or more than one colour. */
       readonly busyBackground: boolean
     }
 
@@ -54,24 +54,16 @@ const MIN_INK_SHARE = 0.02
 // Share of the box height left out at the top and at the bottom.
 const BAND_TRIM = 0.25
 
-/**
- * Estimates the text colour and the background colour inside a text box of a rendered slide.
- * The background is the most common colour; the text colour is, among the other common colours,
- * the one that contrasts most with it, which is the solid core of the glyphs rather than their
- * blended edges.
- */
-export function estimateTextColours(pixels: Uint8ClampedArray, width: number, height: number, box: Rect): ColourSample {
-  const x0 = Math.max(0, Math.floor(box.x0))
-  const x1 = Math.min(width, Math.ceil(box.x1))
-  // Only the middle half of the line is read: it holds the body of the letters, while an underline,
-  // a table rule or the edge of the next line sits along the top or bottom of the box.
-  const boxTop = Math.max(0, Math.floor(box.y0))
-  const boxBottom = Math.min(height, Math.ceil(box.y1))
-  const trim = Math.floor((boxBottom - boxTop) * BAND_TRIM)
-  const y0 = boxTop + trim
-  const y1 = boxBottom - trim
-  if (x1 <= x0 || y1 <= y0) return { kind: 'empty' }
+interface Region {
+  readonly background: Rgb
+  readonly backgroundCount: number
+  readonly total: number
+  /** The text colour and its colour group, or null when no colour stands out. */
+  readonly text: { readonly colour: Rgb; readonly key: number } | null
+}
 
+/** Groups the pixels of one rectangle by colour; the most common is the background, and the common colour that contrasts most with it is the text. */
+function readRegion(pixels: Uint8ClampedArray, width: number, x0: number, x1: number, y0: number, y1: number): Region | null {
   const groups = new Map<number, { count: number; r: number; g: number; b: number }>()
   for (let y = y0; y < y1; y += 1) {
     for (let x = x0; x < x1; x += 1) {
@@ -91,24 +83,76 @@ export function estimateTextColours(pixels: Uint8ClampedArray, width: number, he
     }
   }
   const total = (x1 - x0) * (y1 - y0)
-  const colours = [...groups.values()]
-    .map((g) => ({ count: g.count, colour: [g.r / g.count, g.g / g.count, g.b / g.count].map(Math.round) as unknown as Rgb }))
+  const colours = [...groups.entries()]
+    .map(([key, g]) => ({ key, count: g.count, colour: [g.r / g.count, g.g / g.count, g.b / g.count].map(Math.round) as unknown as Rgb }))
     .sort((a, b) => b.count - a.count)
   const top = colours[0]
-  if (top === undefined) return { kind: 'empty' }
-  const background = top.colour
+  if (top === undefined) return null
   const minInk = Math.max(2, total * MIN_INK_SHARE)
-  let text: Rgb | undefined
+  let text: Region['text'] = null
   let best = 1
   for (const c of colours.slice(1)) {
     if (c.count < minInk) break
-    const ratio = contrastRatio(c.colour, background)
+    const ratio = contrastRatio(c.colour, top.colour)
     if (ratio > best) {
       best = ratio
-      text = c.colour
+      text = { colour: c.colour, key: c.key }
     }
   }
-  if (text === undefined) return { kind: 'no-ink', background }
-  const backgroundShare = top.count / total
-  return { kind: 'measured', text, background, ratio: best, backgroundShare, busyBackground: backgroundShare < 0.5 }
+  return { background: top.colour, backgroundCount: top.count, total, text }
+}
+
+/**
+ * Estimates the text colour and the background colour inside a text box of a rendered slide.
+ * The background is the most common colour; the text colour is, among the other common colours,
+ * the one that contrasts most with it, which is the solid core of the glyphs rather than their
+ * blended edges.
+ *
+ * When no colour covers half the box (a picture, a gradient, or a line that runs off a banner), one
+ * reading of the whole box can take a second background colour for the text. The line is then read
+ * in pieces about two band heights wide: the text colour is the one most pieces agree on, and the
+ * ratio is the lowest between it and the background of any piece where it was found, so the part
+ * of the line that is hardest to read decides.
+ */
+export function estimateTextColours(pixels: Uint8ClampedArray, width: number, height: number, box: Rect): ColourSample {
+  const x0 = Math.max(0, Math.floor(box.x0))
+  const x1 = Math.min(width, Math.ceil(box.x1))
+  // Only the middle half of the line is read: it holds the body of the letters, while an underline,
+  // a table rule or the edge of the next line sits along the top or bottom of the box.
+  const boxTop = Math.max(0, Math.floor(box.y0))
+  const boxBottom = Math.min(height, Math.ceil(box.y1))
+  const trim = Math.floor((boxBottom - boxTop) * BAND_TRIM)
+  const y0 = boxTop + trim
+  const y1 = boxBottom - trim
+  if (x1 <= x0 || y1 <= y0) return { kind: 'empty' }
+
+  const whole = readRegion(pixels, width, x0, x1, y0, y1)
+  if (whole === null) return { kind: 'empty' }
+  const backgroundShare = whole.backgroundCount / whole.total
+  if (backgroundShare >= 0.5) {
+    if (whole.text === null) return { kind: 'no-ink', background: whole.background }
+    return { kind: 'measured', text: whole.text.colour, background: whole.background, ratio: contrastRatio(whole.text.colour, whole.background), backgroundShare, busyBackground: false }
+  }
+
+  const step = Math.max(1, 2 * (y1 - y0))
+  const pieces: Region[] = []
+  for (let px = x0; px < x1; px += step) {
+    const piece = readRegion(pixels, width, px, Math.min(x1, px + step), y0, y1)
+    if (piece !== null) pieces.push(piece)
+  }
+  const votes = new Map<number, number>()
+  for (const p of pieces) if (p.text !== null) votes.set(p.text.key, (votes.get(p.text.key) ?? 0) + 1)
+  const winner = [...votes.entries()].sort((a, b) => b[1] - a[1])[0]
+  if (winner === undefined) {
+    if (whole.text === null) return { kind: 'no-ink', background: whole.background }
+    return { kind: 'measured', text: whole.text.colour, background: whole.background, ratio: contrastRatio(whole.text.colour, whole.background), backgroundShare, busyBackground: true }
+  }
+  let worst: { text: Rgb; background: Rgb; ratio: number } | null = null
+  for (const p of pieces) {
+    if (p.text?.key !== winner[0]) continue
+    const ratio = contrastRatio(p.text.colour, p.background)
+    if (worst === null || ratio < worst.ratio) worst = { text: p.text.colour, background: p.background, ratio }
+  }
+  if (worst === null) return { kind: 'no-ink', background: whole.background }
+  return { kind: 'measured', ...worst, backgroundShare, busyBackground: true }
 }

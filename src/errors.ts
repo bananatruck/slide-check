@@ -15,3 +15,16 @@ export function describeError(error: unknown): string {
   if (name === 'InvalidPDFException') return 'This file could not be read as a PDF. Check that it is a PDF and not, for example, a PowerPoint file renamed to .pdf.'
   return `The deck could not be checked: ${error instanceof Error ? error.message : String(error)}`
 }
+
+/**
+ * Largest file checked. pdf.js needs the whole file in memory, and the page holds a copy while it
+ * reads it, so a file much larger than this can stall or crash a tab, especially on a phone.
+ */
+export const MAX_FILE_BYTES = 200 * 1024 * 1024
+
+/** A message for a file over the limit, or null when the file may be read. */
+export function tooLarge(bytes: number): string | null {
+  if (bytes <= MAX_FILE_BYTES) return null
+  const mb = (bytes / (1024 * 1024)).toFixed(1)
+  return `This file is ${mb} MB, larger than the ${String(MAX_FILE_BYTES / (1024 * 1024))} MB this page can check: the whole file has to be held in this tab's memory. Export the slides again with pictures compressed, or split the deck into parts, and check each part.`
+}

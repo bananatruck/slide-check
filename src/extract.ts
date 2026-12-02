@@ -157,7 +157,11 @@ function itemBox(item: TextItem, style: TextStyle | undefined, toView: ToView): 
   const ascent = style?.ascent !== undefined && style.ascent > 0 ? style.ascent : 0.8
   const descent = style?.descent !== undefined && style.descent < 0 ? style.descent : -0.2
   const corner = (t: number, h: number): [number, number] => toView(e + dir[0] * t + up[0] * h * size, f + dir[1] * t + up[1] * h * size)
-  const box = boundsOf([corner(0, descent), corner(item.width, descent), corner(0, ascent), corner(item.width, ascent)])
+  // Vertical text advances downwards from the pen by item.height, and each glyph is centred across
+  // the column (the PDF default position vector), so the run is a column of the font's width.
+  const box = style?.vertical === true
+    ? boundsOf([corner(-size / 2, 0), corner(size / 2, 0), corner(-size / 2, -item.height / size), corner(size / 2, -item.height / size)])
+    : boundsOf([corner(0, descent), corner(item.width, descent), corner(0, ascent), corner(item.width, ascent)])
   // The size is measured on the page as shown, so a /UserUnit other than 1 is counted like the box and the page size are.
   const [ox, oy] = toView(e, f)
   const [tx, ty] = toView(e + c, f + d)
@@ -309,6 +313,15 @@ export async function extractPage(page: PDFPageProxy, deps: PageDeps): Promise<S
       const m = asMatrix(args?.[0])
       if (m !== null) ctm = multiply(m, ctm)
     } else if (fn === ops.paintFormXObjectEnd) ctm = ctmStack.pop() ?? IDENTITY
+    else if (fn === ops.beginAnnotation) {
+      // An annotation's appearance is drawn from the page's base transform, not from wherever the
+      // page content left it: first its form matrix, then the transform that maps its box onto its
+      // rectangle on the page (pdf.js passes [id, rect, transform, matrix, ...]).
+      ctmStack.push(ctm)
+      const placement = asMatrix(args?.[2])
+      const matrix = asMatrix(args?.[3])
+      ctm = multiply(matrix ?? IDENTITY, placement ?? IDENTITY)
+    } else if (fn === ops.endAnnotation) ctm = ctmStack.pop() ?? IDENTITY
     else if (fn === ops.beginMarkedContent) marks.push({ tag: tagName(args?.[0]), mcid: null })
     else if (fn === ops.beginMarkedContentProps) {
       const mcid = args?.[1]
