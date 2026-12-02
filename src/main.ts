@@ -6,7 +6,7 @@ import { CHECK_NAMES, CHECK_ORDER, DEFAULT_SETTINGS, type CheckId, type Finding,
 import { buildCompanion, companionHtml, companionText, type AuthorFixes } from './companion.ts'
 import { hex } from './contrast.ts'
 import { deckBarriers } from './deck.ts'
-import { describeError } from './errors.ts'
+import { describeError, tooLarge } from './errors.ts'
 
 type Child = Node | string | null | false
 type Attrs = Record<string, string | boolean | undefined>
@@ -245,6 +245,13 @@ byId('download-text', HTMLButtonElement).addEventListener('click', () => {
 })
 
 async function readFile(file: File): Promise<void> {
+  // Checked before the file is read, so an oversized file never fills the tab's memory.
+  const refusal = tooLarge(file.size)
+  if (refusal !== null) {
+    if (busy) notOpened.push(file.name)
+    else status.textContent = refusal
+    return
+  }
   await run(new Uint8Array(await file.arrayBuffer()), file.name)
 }
 
