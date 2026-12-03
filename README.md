@@ -3,7 +3,7 @@
 Find the slides your students cannot read, before the lecture.
 
 Slide Check is a web page that takes a lecture slide deck saved as PDF and lists, slide by slide, the reading barriers it puts up: text too small to read when projected or on a phone, low contrast, pictures with no text alternative, a reading order that scrambles for a screen reader, and slides whose words exist only as a picture.
-Every finding shows the slide, a numbered box where the problem is, the measured value, and how to fix it: the size or ratio to reach, which way to change the colours, or where alt text and reading order are set.
+Every finding shows the slide, a numbered box where the problem is with the measured value beside it, the same value in the finding, and how to fix it: the size or ratio to reach, which way to change the colours, or where alt text and reading order are set.
 It also builds a plain text version of the deck, one heading per slide, that a screen reader handles well and that can be saved and read offline; it ends with a section for the deck's author that repeats each finding and how to fix it.
 
 The PDF never leaves the browser tab: there is no server, no upload, no account and no analytics.
@@ -13,7 +13,7 @@ A deck of your own whose fonts need a character map (CMap, used mostly by Chines
 - Live site: https://bananatruck.github.io/slide-check/ (published by the Pages workflow in this repository)
 - Two made-up sample decks are built in, so it can be tried without a file of your own.
 
-![Slide 1 of the sample deck with problems: a numbered box around a light grey title measured at 2.07:1, and a 12 pt footer](docs/slide-1-findings.png)
+![Slide 1 of the sample deck with problems: a box around a light grey title with a tag reading 2.07:1, and a box around a footer with a tag reading 12 pt, each repeated at the head of the finding that explains it](docs/slide-1-findings.png)
 
 ## Who it is for
 
@@ -79,19 +79,20 @@ It checks the planted findings from real rendered pixels, keyboard-only use (inc
 
 Standard PDF fonts are rendered from the fonts shipped with pdf.js rather than system fonts, so the pixels measured are the same on every machine.
 
-The page follows what it checks: native controls with labels, a skip link, visible focus, a polite status line for progress, focus moved to the results when they are ready, light and dark colour schemes with high contrast, and a single-column layout at phone width.
+The page follows what it checks: native controls with labels, a skip link, visible focus, a polite status line for progress, focus moved to the results when they are ready, light and dark colour schemes with text at 7:1 or more (WCAG AAA, checked by a unit test), one accent colour that always comes with a second cue (a box, a tag with words, a bar with a mark), no motion, and a single-column layout at phone width.
+It is set in Atkinson Hyperlegible, a typeface drawn by the Braille Institute for readers with low vision, served from the site itself.
 It has been checked with axe-core and keyboard-only use in headless Chromium. It has not been tried with a real screen reader yet.
 
 ## Size, for slow connections and old phones
 
 Measured with `pnpm build && pnpm size`:
-at the time of writing, the app script is 473.1 kB (142.8 kB gzipped), the pdf.js worker is 1271.9 kB (379.2 kB gzipped), and the first visit saves 35 files, 3024.0 kB, for offline use (1247.0 kB if every file is sent gzipped).
-The service worker saves all of it, with pdf.js's fonts and decoders and both sample decks, during the first visit; character maps are left out until a deck needs them.
+at the time of writing, the app script is 481.4 kB (145.6 kB gzipped), the style sheet 7.2 kB (2.2 kB gzipped), the two font files 34.7 kB, the pdf.js worker is 1271.9 kB (379.2 kB gzipped), and the first visit saves 37 files, 3069.8 kB, for offline use (1285.3 kB if every file is sent gzipped).
+The service worker saves all of it, with the page's own typeface, pdf.js's fonts and decoders and both sample decks, during the first visit; character maps are left out until a deck needs them.
 
 ## Status
 
 Working prototype, built in one session.
-Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 116 tests in 12 files and `pnpm e2e` runs 21 browser checks, all passing.
+Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 120 tests in 13 files and `pnpm e2e` runs 21 browser checks, all passing.
 Not yet tried on real lecture decks exported from PowerPoint, Keynote or Google Slides; the samples are synthetic and the third test file is printed by Chromium.
 
 ## What still needs work
@@ -112,6 +113,7 @@ Shipped in the site:
 | Part | Licence |
 |---|---|
 | [pdf.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist` 6.5.438) | Apache-2.0 |
+| Atkinson Hyperlegible regular and bold, Latin (`@fontsource/atkinson-hyperlegible` 5.3.0) | SIL Open Font License 1.1, `assets/LICENSE-atkinson-hyperlegible.txt` |
 | Liberation Sans fonts, shipped with pdf.js | Liberation font licence (GPLv2 with font exception), `pdfjs/standard_fonts/LICENSE_LIBERATION` |
 | Foxit fonts from PDFium, shipped with pdf.js | BSD-3-Clause style, `pdfjs/standard_fonts/LICENSE_FOXIT` |
 | Adobe CMaps, shipped with pdf.js | BSD-3-Clause style, `pdfjs/cmaps/LICENSE` |

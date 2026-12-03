@@ -1,5 +1,5 @@
 // Renders a slide to pixels, measures the colours behind every text line, and draws the thumbnail
-// with numbered boxes. Browser only.
+// with a box around each finding and a tag beside it with its number and measured value. Browser only.
 
 import type { PDFPageProxy } from 'pdfjs-dist'
 import type { Finding } from './checks.ts'
@@ -79,47 +79,77 @@ export interface Placed {
   readonly h: number
 }
 
-/**
- * Where a numbered badge goes so that it covers no badge already placed: at the wanted spot if it
- * is free, else the nearest free spot along the same row (right first, then left, ending at the
- * picture's edges), else the same search on the rows below, then on the rows above. Every badge stays
- * inside the picture, so every number can be read.
- */
-export function placeBadge(placed: readonly Placed[], x: number, y: number, w: number, h: number, width: number, height: number): { x: number; y: number } {
-  const gap = 4
-  const free = (bx: number, by: number): boolean => !placed.some((p) => bx < p.x + p.w && p.x < bx + w && by < p.y + p.h && p.y < by + h)
-  const maxX = Math.max(0, width - w)
-  const maxY = Math.max(0, height - h)
-  const startX = Math.max(0, Math.min(maxX, x))
-  const startY = Math.max(0, Math.min(maxY, y))
-  const inRow = (by: number): number | null => {
-    for (let step = 0; ; step += 1) {
-      const right = Math.min(maxX, startX + step * (w + gap))
-      if (free(right, by)) return right
-      const left = Math.max(0, startX - step * (w + gap))
-      if (free(left, by)) return left
-      if (right === maxX && left === 0) return null
-    }
-  }
-  const rows: number[] = []
-  for (let by = startY; by <= maxY; by += h + gap) rows.push(by)
-  if (!rows.includes(maxY)) rows.push(maxY)
-  for (let by = startY - (h + gap); by >= 0; by -= h + gap) rows.push(by)
-  if (!rows.includes(0)) rows.push(0)
-  for (const by of rows) {
-    const bx = inRow(by)
-    if (bx !== null) return { x: bx, y: by }
-  }
-  return { x: startX, y: startY }
+const area = (a: Rect, b: Rect): number => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0))
+
+/** A tag wanted beside a finding's outlined box, in thumbnail pixels. */
+export interface TagRequest {
+  readonly box: Rect
+  readonly width: number
 }
 
-/** Height of a numbered badge in thumbnail pixels; its width grows with the number. */
-export const BADGE_HEIGHT = 34
-const BADGE_FONT = 'bold 26px system-ui, sans-serif'
+/**
+ * Where each finding's tag goes, in thumbnail pixels; null where the finding has no box.
+ * A tag always touches its box: above it at the left, below it at the left, above or below at the
+ * right, beside it, then any other spot along its edges. The first spot that covers no line of the
+ * slide's text, no other tag and no picture wins. When every spot covers something, the one that
+ * covers least wins, counting another tag worst, then text, then a picture or the finding's own box.
+ * Every tag stays inside the picture, so every number and value can be read.
+ */
+export function layoutTags(requests: readonly (TagRequest | null)[], text: readonly Rect[], pictures: readonly Rect[], tagHeight: number, width: number, height: number): (Placed | null)[] {
+  const placed: Rect[] = []
+  const h = tagHeight
+  return requests.map((request) => {
+    if (request === null) return null
+    const { box, width: w } = request
+    const spots: [number, number][] = [
+      [box.x0, box.y0 - h],
+      [box.x0, box.y1],
+      [box.x1 - w, box.y0 - h],
+      [box.x1 - w, box.y1],
+      [box.x1, box.y0],
+      [box.x0 - w, box.y0],
+    ]
+    for (let x = box.x0 - w; x <= box.x1; x += 8) spots.push([x, box.y0 - h], [x, box.y1])
+    for (let y = box.y0 - h; y <= box.y1; y += 8) spots.push([box.x1, y], [box.x0 - w, y])
+    const inside = spots.map(([x, y]): Rect => {
+      const cx = Math.max(0, Math.min(Math.max(0, width - w), x))
+      const cy = Math.max(0, Math.min(Math.max(0, height - h), y))
+      return { x0: cx, y0: cy, x1: cx + w, y1: cy + h }
+    })
+    // Kept inside the picture, a spot can drift off its box; such spots are used only if no other is left.
+    const touching = inside.filter((r) => Math.max(box.x0 - r.x1, r.x0 - box.x1, box.y0 - r.y1, r.y0 - box.y1) <= 0)
+    const cost = (r: Rect): number =>
+      1e6 * placed.reduce((sum, p) => sum + area(r, p), 0) +
+      1e3 * text.reduce((sum, t) => sum + area(r, t), 0) +
+      pictures.reduce((sum, p) => sum + area(r, p), 0) +
+      area(r, box)
+    const pool = touching.length > 0 ? touching : inside
+    let best: Rect = pool[0] ?? { x0: 0, y0: 0, x1: w, y1: h }
+    let bestCost = Infinity
+    for (const r of pool) {
+      const c = cost(r)
+      if (c < bestCost) {
+        best = r
+        bestCost = c
+        if (c === 0) break
+      }
+    }
+    placed.push(best)
+    return { x: best.x0, y: best.y0, w, h }
+  })
+}
+
+/** Height of a finding's tag in thumbnail pixels; its width grows with the number and the value. */
+export const BADGE_HEIGHT = 40
+const BADGE_FONT = 'bold 26px "Atkinson Hyperlegible", system-ui, sans-serif'
+/** The one accent colour of the page, and the paper the slide sits on. */
+const MARK = '#a0156a'
+const PAPER = '#ffffff'
+const PAD = 8
 
 /**
  * The canvas for a thumbnail: the picture's size, widened or heightened with blank space when the
- * picture is smaller than a badge, so every badge and its number fit whole. The picture itself keeps
+ * picture is smaller than a tag, so every tag and its text fit whole. The picture itself keeps
  * its scale, so the boxes still land on their text.
  */
 export function thumbnailCanvasSize(picture: { width: number; height: number }, badgeWidths: readonly number[]): { width: number; height: number } {
@@ -127,18 +157,26 @@ export function thumbnailCanvasSize(picture: { width: number; height: number }, 
   return { width: Math.max(picture.width, ...badgeWidths), height: Math.max(picture.height, BADGE_HEIGHT) }
 }
 
-/** The thumbnail as a PNG data URL, with a numbered box for every finding that has a place. */
-export function thumbnail(rendered: Rendered, findings: readonly Finding[]): string {
+/**
+ * The thumbnail as a PNG data URL. Every finding that has a place gets a box around it and a tag
+ * touching it with its number and its measured value, so the barrier and how far off it is are read
+ * together on the slide; the tags are laid out so they hide none of the slide's text (layoutTags).
+ * Box and tag are outlined in white, so they stay visible on dark slides too.
+ */
+export function thumbnail(rendered: Rendered, findings: readonly Finding[], slide: Pick<SlideFacts, 'lines' | 'images'>): string {
   const { canvas: source } = rendered
   const size = scaledSize(source.width, source.height, THUMB_WIDTH, THUMB_MAX_HEIGHT)
   const canvas = document.createElement('canvas')
   const measure = canvas.getContext('2d')
   if (measure === null) return ''
-  const badgeWidth = (index: number): number => {
+  const parts = (finding: Finding, index: number): { label: string; numberWidth: number; width: number } => {
     measure.font = BADGE_FONT
-    return Math.max(BADGE_HEIGHT, measure.measureText(String(index + 1)).width + 14)
+    const label = String(index + 1)
+    const numberWidth = Math.max(BADGE_HEIGHT - 8, measure.measureText(label).width + 12)
+    const width = 4 + numberWidth + PAD + measure.measureText(finding.mark).width + PAD + 4
+    return { label, numberWidth, width: Math.ceil(width) }
   }
-  const badgeWidths = findings.flatMap((f, index) => (f.box === null ? [] : [badgeWidth(index)]))
+  const badgeWidths = findings.flatMap((f, index) => (f.box === null ? [] : [parts(f, index).width]))
   const room = thumbnailCanvasSize(size, badgeWidths)
   // Setting the size clears the canvas and its drawing state.
   canvas.width = room.width
@@ -146,38 +184,56 @@ export function thumbnail(rendered: Rendered, findings: readonly Finding[]): str
   const ctx = canvas.getContext('2d')
   if (ctx === null) return ''
   if (room.width > size.width || room.height > size.height) {
-    ctx.fillStyle = '#ffffff'
+    ctx.fillStyle = PAPER
     ctx.fillRect(0, 0, canvas.width, canvas.height)
   }
   ctx.drawImage(source, 0, 0, size.width, size.height)
   const kx = rendered.scaleX * size.scaleX
   const ky = rendered.scaleY * size.scaleY
-  const placed: { x: number; y: number; w: number; h: number }[] = []
+  const scale = (r: Rect): Rect => ({ x0: r.x0 * kx, y0: r.y0 * ky, x1: r.x1 * kx, y1: r.y1 * ky })
+  const outlined = findings.map((f) => {
+    if (f.box === null) return null
+    const b = scale(f.box)
+    return { x0: b.x0 - 5, y0: b.y0 - 5, x1: b.x1 + 5, y1: b.y1 + 5 }
+  })
+  // Every box first, so no later box is drawn across an earlier tag.
+  for (const box of outlined) {
+    if (box === null) continue
+    ctx.lineWidth = 8
+    ctx.strokeStyle = PAPER
+    ctx.strokeRect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0)
+    ctx.lineWidth = 4
+    ctx.strokeStyle = MARK
+    ctx.strokeRect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0)
+  }
+  const tags = layoutTags(
+    outlined.map((box, index) => (box === null ? null : { box, width: parts(findings[index] as Finding, index).width })),
+    slide.lines.map((l) => scale(l.box)),
+    slide.images.map((i) => scale(i.box)),
+    BADGE_HEIGHT,
+    canvas.width,
+    canvas.height,
+  )
   findings.forEach((finding, index) => {
-    if (finding.box === null) return
-    const x = finding.box.x0 * kx - 4
-    const y = finding.box.y0 * ky - 4
-    const w = (finding.box.x1 - finding.box.x0) * kx + 8
-    const h = (finding.box.y1 - finding.box.y0) * ky + 8
-    // A black and yellow double outline stays visible on light and dark slides.
-    ctx.lineWidth = 6
-    ctx.strokeStyle = '#000000'
-    ctx.strokeRect(x, y, w, h)
-    ctx.lineWidth = 3
-    ctx.strokeStyle = '#ffd60a'
-    ctx.strokeRect(x, y, w, h)
-    const label = String(index + 1)
-    const badge = badgeWidth(index)
-    const { x: bx, y: by } = placeBadge(placed, x - 3, y - BADGE_HEIGHT < 0 ? Math.max(0, y + 3) : y - BADGE_HEIGHT, badge, BADGE_HEIGHT, canvas.width, canvas.height)
-    placed.push({ x: bx, y: by, w: badge, h: BADGE_HEIGHT })
-    ctx.fillStyle = '#000000'
+    const tag = tags[index]
+    if (tag === null || tag === undefined) return
+    const { label, numberWidth } = parts(finding, index)
+    const { x: bx, y: by, w: badge } = tag
+    // White rim, accent body, the number in a white square, the value in white beside it.
+    ctx.fillStyle = PAPER
     ctx.fillRect(bx, by, badge, BADGE_HEIGHT)
-    ctx.fillStyle = '#ffd60a'
-    ctx.fillRect(bx + 3, by + 3, badge - 6, BADGE_HEIGHT - 6)
-    ctx.fillStyle = '#000000'
-    ctx.textAlign = 'center'
+    ctx.fillStyle = MARK
+    ctx.fillRect(bx + 2, by + 2, badge - 4, BADGE_HEIGHT - 4)
+    ctx.fillStyle = PAPER
+    ctx.fillRect(bx + 4, by + 4, numberWidth, BADGE_HEIGHT - 8)
+    ctx.font = BADGE_FONT
     ctx.textBaseline = 'middle'
-    ctx.fillText(label, bx + badge / 2, by + BADGE_HEIGHT / 2 + 1)
+    ctx.textAlign = 'center'
+    ctx.fillStyle = MARK
+    ctx.fillText(label, bx + 4 + numberWidth / 2, by + BADGE_HEIGHT / 2 + 1)
+    ctx.textAlign = 'left'
+    ctx.fillStyle = PAPER
+    ctx.fillText(finding.mark, bx + 4 + numberWidth + PAD, by + BADGE_HEIGHT / 2 + 1)
   })
   return canvas.toDataURL('image/png')
 }

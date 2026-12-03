@@ -6,7 +6,9 @@
     <meta name="description" content="Find the reading barriers in a lecture slide PDF and get a text version a screen reader handles well. The file never leaves your browser." />
     <meta name="color-scheme" content="light dark" />
     <title>Slide Check: find the slides your students cannot read</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Crect x='2' y='3' width='12' height='9' fill='%23ffd60a'/%3E%3C/svg%3E" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23fff'/%3E%3Crect x='2' y='4' width='12' height='8' fill='none' stroke='%23a0156a' stroke-width='2'/%3E%3C/svg%3E" />
+    <link rel="preload" href="/node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to main content</a>
@@ -19,7 +21,7 @@
     </header>
 
     <main id="main" class="wrap">
-      <section aria-labelledby="choose-heading" class="panel">
+      <section aria-labelledby="choose-heading" class="choose">
         <h2 id="choose-heading">Choose a slide deck</h2>
         <div class="picker" id="drop-zone">
           <label for="file-input">PDF slide deck</label>
@@ -31,6 +33,7 @@
           <button type="button" data-sample="water-cycle-with-problems.pdf">Sample deck with problems</button>
           <button type="button" data-sample="water-cycle-accessible.pdf">Accessible sample deck</button>
         </div>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
         <details class="settings">
           <summary>Settings</summary>
           <label for="min-size">Smallest text size allowed, in points on a 7.5 inch tall slide</label>
@@ -39,12 +42,10 @@
         </details>
       </section>
 
-      <p id="status" class="status" role="status" aria-live="polite"></p>
-
       <section id="results" aria-labelledby="results-heading" hidden>
         <h2 id="results-heading" tabindex="-1">Results</h2>
         <div id="deck-summary"></div>
-        <section aria-labelledby="text-version-heading" class="panel">
+        <section aria-labelledby="text-version-heading" class="text-version">
           <h3 id="text-version-heading">Text version of the deck</h3>
           <p>One heading per slide, the slide's text in reading order, and every picture with its alt text or a note that it has none. At the end, a section for the deck's author lists each barrier found and how to fix it. Save it to read offline, with a screen reader, or at any text size.</p>
           <div class="buttons">
@@ -63,7 +64,7 @@
         <div id="slides"></div>
       </section>
 
-      <section aria-labelledby="about-heading" class="panel about">
+      <section aria-labelledby="about-heading" class="about">
         <h2 id="about-heading">What is measured, and what a PDF cannot tell</h2>
         <ul>
           <li><strong>Text too small:</strong> the size of each line from the PDF's text layer, scaled to a 7.5 inch tall slide, against the minimum in Settings. A portrait page is read as a printed handout: its real size, against 12 pt.</li>

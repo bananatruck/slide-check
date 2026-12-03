@@ -23,6 +23,8 @@ export interface Finding {
   readonly text: string | null
   /** The measured value, in words. */
   readonly measured: string
+  /** The measured value in a few words, drawn beside the finding's box on the slide picture. */
+  readonly mark: string
   /** What the number means for a reader. */
   readonly detail: string
   /** How to fix it, in plain words, with the number to reach where there is one. */
@@ -133,6 +135,7 @@ function smallText(facts: SlideFacts, settings: Settings, samples: ReadonlyMap<n
         box: line.box,
         text: line.text,
         measured: `${fmt(line.size)} pt on a portrait page, judged as a printed handout; the minimum for handouts is ${fmt(HANDOUT_MIN_SIZE)} pt`,
+        mark: `${fmt(line.size)} pt`,
         detail: 'Hard to read on paper for many readers, and on a phone.',
         fix: `Make this text at least ${fmt(HANDOUT_MIN_SIZE)} pt. Clear print guidance for printed documents asks for at least 12 pt, and 14 pt is better; or move the text to a separate page of notes.`,
         estimate: false,
@@ -146,6 +149,7 @@ function smallText(facts: SlideFacts, settings: Settings, samples: ReadonlyMap<n
       box: line.box,
       text: line.text,
       measured,
+      mark: `${fmt(line.size)} pt`,
       detail: 'Hard to read from the back of a room or on a phone.',
       fix: `Make this text at least ${standard ? `${fmt(settings.minSize)} pt` : `${fmt((settings.minSize * Math.min(facts.width, facts.height)) / STANDARD_SLIDE_HEIGHT)} pt on this page size (${fmt(settings.minSize)} pt on a 7.5 inch tall slide)`}. That is the minimum set under Settings (18 pt by default, a common rule of thumb for text projected in a room); or move the text to the speaker notes or a handout.`,
       estimate: false,
@@ -173,15 +177,17 @@ function lowContrast(facts: SlideFacts, samples: ReadonlyMap<number, ColourSampl
     const value = sample.busyBackground
       ? `about ${(Math.floor(sample.ratio * 10) / 10).toFixed(1)}:1 where the line has the least contrast`
       : `${(Math.floor(sample.ratio * 100) / 100).toFixed(2)}:1`
+    const mark = value.replace(/ where.*$/, '')
     findings.push({
       check: 'low-contrast',
       box: line.box,
       text: line.text,
       measured: `${value}, text ${hex(sample.text)} on ${hex(sample.background)}; ${large ? 'large' : 'normal'} text needs ${fmt(needed)}:1`,
+      mark,
       detail: sample.busyBackground
         ? 'Estimated from the rendered slide. The background behind this text is a picture, a gradient or more than one colour, so the ratio varies along the line; this is the lowest found.'
         : 'Estimated from the rendered slide by the WCAG 2 formula.',
-      fix: contrastFix(sample.text, sample.background, value.replace(/ where.*$/, ''), needed, large, facts),
+      fix: contrastFix(sample.text, sample.background, mark, needed, large, facts),
       estimate: true,
       colours: { text: sample.text, background: sample.background },
     })
@@ -218,7 +224,7 @@ function imageFinding(image: SlideImage, tagged: boolean): Finding {
     measured = image.emptyAlt ? 'The tag around this image has an empty /Alt' : 'This image is inside a tag with no /Alt text'
     detail = 'A screen reader user hears nothing, or only "image", here.'
   }
-  return { check: 'image-no-alt', box: image.box, text: null, measured, detail, fix: IMAGE_FIX, estimate: false }
+  return { check: 'image-no-alt', box: image.box, text: null, measured, mark: 'No alt text', detail, fix: IMAGE_FIX, estimate: false }
 }
 
 function readingOrder(facts: SlideFacts): Finding[] {
@@ -228,6 +234,7 @@ function readingOrder(facts: SlideFacts): Finding[] {
     check: 'reading-order' as const,
     box: line.box,
     text: line.text,
+    mark: `Read ${ordinal((line.readPosition ?? 0) + 1)} of ${String(readCount)}`,
     measured: `Read ${ordinal((line.readPosition ?? 0) + 1)} of ${String(readCount)}, after ${String(before.length)} line${before.length === 1 ? '' : 's'} below it in the same column`,
     detail: `A screen reader follows ${source}.`,
     fix: `Move "${quote(line.text)}" before "${quote(before[0]?.text ?? '')}" in the slide's reading order (in PowerPoint, the Reading Order pane), then export the PDF again.`,
@@ -245,6 +252,7 @@ function textInPicture(facts: SlideFacts): Finding[] {
     check: 'text-in-picture',
     box: largest.box,
     text: null,
+    mark: facts.lines.length === 0 ? 'No text layer' : 'No readable text',
     measured: `${facts.lines.length === 0 ? 'No text layer on this slide' : `No readable text on this slide: ${facts.lines.length === 1 ? 'its only line of text is' : `all ${String(facts.lines.length)} lines of text are`} marked as decoration`}; ${String(pictures.length)} picture${pictures.length === 1 ? '' : 's'}, the largest covering ${String(Math.round(area * 100))}% of the slide`,
     detail: 'Any words on this slide are pixels, so a screen reader cannot read them, nobody can search or copy them, and they blur when enlarged. This tool does not read the picture itself, so it cannot say whether it holds words.',
     fix: 'Type the words as real text on the slide, in a text box, and keep the picture only for what is not words. If the picture must stay as it is, such as a photo of a whiteboard, give it alt text that carries its words.',

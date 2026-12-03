@@ -19,6 +19,7 @@
     "size": "node scripts/report-size.ts"
   },
   "dependencies": {
+    "@fontsource/atkinson-hyperlegible": "5.3.0",
     "pdfjs-dist": "6.5.438"
   },
   "devDependencies": {
