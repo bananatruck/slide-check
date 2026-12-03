@@ -81,8 +81,9 @@ export interface Placed {
 
 /**
  * Where a numbered badge goes so that it covers no badge already placed: at the wanted spot if it
- * is free, else the nearest free spot along the same row (right first, then left), else the same
- * search on the rows below. Every badge stays inside the picture, so every number can be read.
+ * is free, else the nearest free spot along the same row (right first, then left, ending at the
+ * picture's edges), else the same search on the rows below, then on the rows above. Every badge stays
+ * inside the picture, so every number can be read.
  */
 export function placeBadge(placed: readonly Placed[], x: number, y: number, w: number, h: number, width: number, height: number): { x: number; y: number } {
   const gap = 4
@@ -90,15 +91,26 @@ export function placeBadge(placed: readonly Placed[], x: number, y: number, w: n
   const maxX = Math.max(0, width - w)
   const maxY = Math.max(0, height - h)
   const startX = Math.max(0, Math.min(maxX, x))
-  for (let by = Math.max(0, Math.min(maxY, y)); by <= maxY; by += h + gap) {
-    for (let step = 0; step * (w + gap) <= maxX; step += 1) {
-      const right = startX + step * (w + gap)
-      if (right <= maxX && free(right, by)) return { x: right, y: by }
-      const left = startX - step * (w + gap)
-      if (left >= 0 && free(left, by)) return { x: left, y: by }
+  const startY = Math.max(0, Math.min(maxY, y))
+  const inRow = (by: number): number | null => {
+    for (let step = 0; ; step += 1) {
+      const right = Math.min(maxX, startX + step * (w + gap))
+      if (free(right, by)) return right
+      const left = Math.max(0, startX - step * (w + gap))
+      if (free(left, by)) return left
+      if (right === maxX && left === 0) return null
     }
   }
-  return { x: startX, y: Math.max(0, Math.min(maxY, y)) }
+  const rows: number[] = []
+  for (let by = startY; by <= maxY; by += h + gap) rows.push(by)
+  if (!rows.includes(maxY)) rows.push(maxY)
+  for (let by = startY - (h + gap); by >= 0; by -= h + gap) rows.push(by)
+  if (!rows.includes(0)) rows.push(0)
+  for (const by of rows) {
+    const bx = inRow(by)
+    if (bx !== null) return { x: bx, y: by }
+  }
+  return { x: startX, y: startY }
 }
 
 /** The thumbnail as a PNG data URL, with a numbered box for every finding that has a place. */

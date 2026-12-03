@@ -38,6 +38,17 @@ describe('numbered badge placement', () => {
     expect(second).toEqual({ x: 728, y: 50 })
   })
 
+  it('tries the edges of the picture before giving up on a row', () => {
+    // On a 72 pixel wide picture, the steps from x = 35 are 73 and -3, both outside; x = 0 is free.
+    const taken = { x: 35, y: 1550, w: 34, h: 34 }
+    expect(placeBadge([taken], 35, 1550, 34, 34, 72, 1600)).toEqual({ x: 0, y: 1550 })
+  })
+
+  it('looks at the rows above when no row below is free', () => {
+    const bottom = [{ x: 0, y: 1566, w: 34, h: 34 }, { x: 38, y: 1566, w: 34, h: 34 }]
+    expect(placeBadge(bottom, 0, 1566, 34, 34, 72, 1600)).toEqual({ x: 0, y: 1528 })
+  })
+
   it('uses the next row when the whole row is taken', () => {
     const row = Array.from({ length: 21 }, (_, i) => ({ x: i * 38, y: 0, w: 34, h: 34 }))
     expect(placeBadge(row, 0, 0, 34, 34, W, H)).toEqual({ x: 0, y: 38 })
