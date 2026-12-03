@@ -211,6 +211,17 @@ describe('how to fix each kind of finding', () => {
     expect(light?.fix).toBe('This text measures 2.77:1 and needs at least 3:1. Make the text lighter or the background darker until the ratio is at least 3:1, and check again.')
   })
 
+  it('gives the large text sizes in the units of the page being checked', () => {
+    // On a 1920 by 1080 point page, 18 pt counts as 9 pt on a standard slide, so large text there is
+    // 36 pt, or 28 pt bold. A portrait handout is read at its real size, so 18 pt and 14 pt stay.
+    const pale = new Map([[0, measured([0x99, 0x99, 0x99], [255, 255, 255])]])
+    const wide = checkSlide(slide([line(0, 'Pale', box, { size: 30 })], [], { width: 1920, height: 1080 }), pale, { minSize: 12 }).findings.find((f) => f.check === 'low-contrast')
+    expect(wide?.measured).toMatch(/normal text needs 4\.5:1$/)
+    expect(wide?.fix).toMatch(/ Text of 36 pt or more on this page size, or 28 pt bold \(18 pt or 14 pt bold on a 7\.5 inch tall slide\), needs only 3:1\.$/)
+    const handout = checkSlide(slide([line(0, 'Pale', box, { size: 16 })], [], { width: 612, height: 792 }), pale, DEFAULT_SETTINGS).findings.find((f) => f.check === 'low-contrast')
+    expect(handout?.fix).toMatch(/ Text of 18 pt or more, or 14 pt bold, needs only 3:1\.$/)
+  })
+
   it('says how to add alt text and that the PDF must keep its tags', () => {
     const picture: SlideImage = { box, status: 'undescribed', alt: null, emptyAlt: false, inTag: false }
     const fix = checkSlide(slide([], [picture]), none, DEFAULT_SETTINGS).findings.find((f) => f.check === 'image-no-alt')?.fix ?? ''

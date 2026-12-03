@@ -181,7 +181,7 @@ function lowContrast(facts: SlideFacts, samples: ReadonlyMap<number, ColourSampl
       detail: sample.busyBackground
         ? 'Estimated from the rendered slide. The background behind this text is a picture, a gradient or more than one colour, so the ratio varies along the line; this is the lowest found.'
         : 'Estimated from the rendered slide by the WCAG 2 formula.',
-      fix: contrastFix(sample.text, sample.background, value.replace(/ where.*$/, ''), needed, large),
+      fix: contrastFix(sample.text, sample.background, value.replace(/ where.*$/, ''), needed, large, facts),
       estimate: true,
       colours: { text: sample.text, background: sample.background },
     })
@@ -190,10 +190,16 @@ function lowContrast(facts: SlideFacts, samples: ReadonlyMap<number, ColourSampl
 }
 
 /** Which way to move the colours: a text lighter than its background gets lighter still. */
-function contrastFix(text: Rgb, background: Rgb, value: string, needed: number, large: boolean): string {
+function contrastFix(text: Rgb, background: Rgb, value: string, needed: number, large: boolean, facts: Pick<SlideFacts, 'width' | 'height'>): string {
   const lightText = relativeLuminance(text) > relativeLuminance(background)
   const way = lightText ? 'Make the text lighter or the background darker' : 'Make the text darker or the background lighter'
-  const larger = large ? '' : ' Text of 18 pt or more, or 14 pt bold, needs only 3:1.'
+  // The sizes are those isLargeText applies, turned back into the points of this page.
+  const factor = equivalentSize(1, facts)
+  const sameUnits = Math.abs(factor - 1) < 0.001
+  const sizes = sameUnits
+    ? '18 pt or more, or 14 pt bold,'
+    : `${fmt(18 / factor)} pt or more on this page size, or ${fmt(14 / factor)} pt bold (18 pt or 14 pt bold on a 7.5 inch tall slide),`
+  const larger = large ? '' : ` Text of ${sizes} needs only 3:1.`
   return `This text measures ${value} and needs at least ${fmt(needed)}:1. ${way} until the ratio is at least ${fmt(needed)}:1, and check again.${larger}`
 }
 
