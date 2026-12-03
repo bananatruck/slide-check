@@ -12,8 +12,10 @@ export const THUMB_WIDTH = 800
 
 export interface Rendered {
   readonly canvas: HTMLCanvasElement
-  /** Pixels per slide point. */
-  readonly scale: number
+  /** Pixels per slide point across. */
+  readonly scaleX: number
+  /** Pixels per slide point down; differs from scaleX only when a side was rounded to a few pixels. */
+  readonly scaleY: number
 }
 
 export async function renderSlide(page: PDFPageProxy): Promise<Rendered> {
@@ -24,37 +26,42 @@ export async function renderSlide(page: PDFPageProxy): Promise<Rendered> {
   canvas.width = Math.ceil(viewport.width)
   canvas.height = Math.ceil(viewport.height)
   await page.render({ canvas, viewport, background: 'rgb(255,255,255)' }).promise
-  return { canvas, scale }
+  return { canvas, scaleX: scale, scaleY: scale }
 }
 
-function scaled(box: Rect, scale: number): Rect {
-  return { x0: box.x0 * scale, y0: box.y0 * scale, x1: box.x1 * scale, y1: box.y1 * scale }
+function scaled(box: Rect, scaleX: number, scaleY: number): Rect {
+  return { x0: box.x0 * scaleX, y0: box.y0 * scaleY, x1: box.x1 * scaleX, y1: box.y1 * scaleY }
 }
 
 export function measureContrast(facts: SlideFacts, rendered: Rendered): Map<number, ColourSample> {
-  const { canvas, scale } = rendered
+  const { canvas, scaleX, scaleY } = rendered
   const context = canvas.getContext('2d', { willReadFrequently: true })
   const samples = new Map<number, ColourSample>()
   if (context === null) return samples
   const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
-  for (const line of facts.lines) samples.set(line.streamIndex, estimateTextColours(data, canvas.width, canvas.height, scaled(line.box, scale)))
+  for (const line of facts.lines) samples.set(line.streamIndex, estimateTextColours(data, canvas.width, canvas.height, scaled(line.box, scaleX, scaleY)))
   return samples
 }
 
 /** Tallest thumbnail in pixels, so a very tall page does not ask for a canvas too large to draw. */
 export const THUMB_MAX_HEIGHT = 2 * THUMB_WIDTH
 
-/** A size that fits within maxWidth by maxHeight with the same shape, and never has a side of 0 pixels. */
-export function scaledSize(width: number, height: number, maxWidth: number, maxHeight: number): { width: number; height: number } {
+/**
+ * A size that fits within maxWidth by maxHeight with the same shape, and never has a side of 0 pixels,
+ * with the scale each axis is drawn at when the picture is stretched to it. Each side is rounded on
+ * its own, so on a very thin picture the two scales differ, and overlays must use both.
+ */
+export function scaledSize(width: number, height: number, maxWidth: number, maxHeight: number): { width: number; height: number; scaleX: number; scaleY: number } {
   const ratio = Math.min(maxWidth / width, maxHeight / height)
-  return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)) }
+  const w = Math.max(1, Math.round(width * ratio))
+  const h = Math.max(1, Math.round(height * ratio))
+  return { width: w, height: h, scaleX: w / width, scaleY: h / height }
 }
 
 /** A copy at thumbnail width, so the full-size pixels can be released after measuring. */
 export function shrink(rendered: Rendered): Rendered {
   const { width, height } = rendered.canvas
   const size = scaledSize(width, height, Math.min(width, THUMB_WIDTH), Math.min(height, THUMB_MAX_HEIGHT))
-  const ratio = Math.min(size.width / width, size.height / height)
   const canvas = document.createElement('canvas')
   canvas.width = size.width
   canvas.height = size.height
@@ -62,7 +69,7 @@ export function shrink(rendered: Rendered): Rendered {
   // Releases the full-size bitmap.
   rendered.canvas.width = 0
   rendered.canvas.height = 0
-  return { canvas, scale: rendered.scale * ratio }
+  return { canvas, scaleX: rendered.scaleX * size.scaleX, scaleY: rendered.scaleY * size.scaleY }
 }
 
 export interface Placed {
@@ -96,24 +103,24 @@ export function placeBadge(placed: readonly Placed[], x: number, y: number, w: n
 
 /** The thumbnail as a PNG data URL, with a numbered box for every finding that has a place. */
 export function thumbnail(rendered: Rendered, findings: readonly Finding[]): string {
-  const { canvas: source, scale } = rendered
+  const { canvas: source } = rendered
   const size = scaledSize(source.width, source.height, THUMB_WIDTH, THUMB_MAX_HEIGHT)
-  const ratio = Math.min(size.width / source.width, size.height / source.height)
   const canvas = document.createElement('canvas')
   canvas.width = size.width
   canvas.height = size.height
   const ctx = canvas.getContext('2d')
   if (ctx === null) return ''
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height)
-  const k = scale * ratio
+  const kx = rendered.scaleX * size.scaleX
+  const ky = rendered.scaleY * size.scaleY
   const placed: { x: number; y: number; w: number; h: number }[] = []
   const BADGE_H = 34
   findings.forEach((finding, index) => {
     if (finding.box === null) return
-    const x = finding.box.x0 * k - 4
-    const y = finding.box.y0 * k - 4
-    const w = (finding.box.x1 - finding.box.x0) * k + 8
-    const h = (finding.box.y1 - finding.box.y0) * k + 8
+    const x = finding.box.x0 * kx - 4
+    const y = finding.box.y0 * ky - 4
+    const w = (finding.box.x1 - finding.box.x0) * kx + 8
+    const h = (finding.box.y1 - finding.box.y0) * ky + 8
     // A black and yellow double outline stays visible on light and dark slides.
     ctx.lineWidth = 6
     ctx.strokeStyle = '#000000'
