@@ -92,7 +92,7 @@ The service worker saves all of it, with the page's own typeface, pdf.js's fonts
 ## Status
 
 Working prototype, built in one session.
-Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 117 tests in 12 files and `pnpm e2e` runs 21 browser checks, all passing.
+Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 120 tests in 13 files and `pnpm e2e` runs 21 browser checks, all passing.
 Not yet tried on real lecture decks exported from PowerPoint, Keynote or Google Slides; the samples are synthetic and the third test file is printed by Chromium.
 
 ## What still needs work

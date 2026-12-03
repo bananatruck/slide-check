@@ -49,6 +49,6 @@ export async function analyse(data: Uint8Array, fileName: string, onProgress: (d
 export function checkDeck(analysed: AnalysedDeck, settings: Settings): CheckedSlide[] {
   return analysed.slides.map((slide) => {
     const report = checkSlide(slide.facts, slide.samples, settings)
-    return { report, thumbnail: thumbnail(slide.rendered, report.findings) }
+    return { report, thumbnail: thumbnail(slide.rendered, report.findings, slide.facts) }
   })
 }
