@@ -68,7 +68,11 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     // Network first for the page itself, so updates arrive; the saved copy when offline, or when the
     // network has not answered in a few seconds, as on a weak phone signal.
-    const saved = () => caches.match(SCOPE + 'index.html')
+    // Each page has its own saved copy (the landing page at the root, the app under app/); a path
+    // that is not saved falls back to the root page.
+    const path = url.pathname
+    const own = path.endsWith('/') ? path + 'index.html' : path.endsWith('.html') ? path : path + '/index.html'
+    const saved = () => caches.match(own).then((hit) => hit || caches.match(SCOPE + 'index.html'))
     const network = fetch(request)
     const offline = network.catch(() => saved().then((hit) => hit || Response.error()))
     const slow = new Promise((resolve) => setTimeout(resolve, NAVIGATION_TIMEOUT_MS)).then(saved).then((hit) => hit || offline)

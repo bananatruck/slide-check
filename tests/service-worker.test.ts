@@ -6,7 +6,7 @@ import { serviceWorkerSource } from '../scripts/vite-offline.ts'
 
 type Handler = (event: Record<string, unknown>) => void
 
-function load(cacheName: string, initial: Record<string, Map<string, string>>) {
+function load(cacheName: string, initial: Record<string, Map<string, string>>, precache: readonly string[] = ['/slide-check/', '/slide-check/index.html']) {
   const handlers = new Map<string, Handler>()
   const stores = new Map(Object.entries(initial))
   let skipped = false
@@ -58,7 +58,7 @@ function load(cacheName: string, initial: Record<string, Map<string, string>>) {
       this.cache = init?.cache
     }
   }
-  runInNewContext(serviceWorkerSource(cacheName, '/slide-check/', ['/slide-check/', '/slide-check/index.html']), { self, caches, fetch, Response, Request, URL, Promise, setTimeout: (fn: () => void, ms: number) => { timers.push(ms); if (hanging) fn() } })
+  runInNewContext(serviceWorkerSource(cacheName, '/slide-check/', precache), { self, caches, fetch, Response, Request, URL, Promise, setTimeout: (fn: () => void, ms: number) => { timers.push(ms); if (hanging) fn() } })
   const fire = async (type: string, event: Record<string, unknown> = {}): Promise<unknown> => {
     let pending: Promise<unknown> = Promise.resolve()
     let response: Promise<unknown> | undefined
@@ -105,5 +105,17 @@ describe('the generated service worker', () => {
     const page = { method: 'GET', mode: 'navigate', url: 'https://example.test/slide-check/' }
     expect(await sw.fire('fetch', { request: page })).toMatchObject({ body: 'fresh /slide-check/index.html' })
     expect(sw.timers).toEqual([4000])
+  })
+
+  it('opens the app page from its own saved copy when offline, not the landing page at the root', async () => {
+    const sw = load('slide-check-a', {}, ['/slide-check/', '/slide-check/index.html', '/slide-check/app/index.html'])
+    await sw.fire('install')
+    sw.setOnline(false)
+    for (const path of ['/slide-check/app/', '/slide-check/app/index.html', '/slide-check/app']) {
+      const page = { method: 'GET', mode: 'navigate', url: `https://example.test${path}` }
+      expect(await sw.fire('fetch', { request: page })).toMatchObject({ body: 'fresh /slide-check/app/index.html' })
+    }
+    const root = { method: 'GET', mode: 'navigate', url: 'https://example.test/slide-check/' }
+    expect(await sw.fire('fetch', { request: root })).toMatchObject({ body: 'fresh /slide-check/index.html' })
   })
 })
