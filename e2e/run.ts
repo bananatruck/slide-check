@@ -231,17 +231,34 @@ try {
     return grey
   })
 
-  await test('a file dropped while a deck is being checked is not lost without a word', async () => {
+  await test('a file dropped or a sample chosen while a deck is being checked is not read, and not lost without a word', async () => {
     await page.getByRole('button', { name: 'Sample deck with problems' }).click()
     await page.waitForFunction(() => /^(Opening|Checking)/.test(document.getElementById('status')?.textContent ?? ''), undefined, { timeout: 30_000 })
-    await page.evaluate(() => {
-      const data = new DataTransfer()
-      data.items.add(new File(['%PDF-1.4'], 'dropped-late.pdf', { type: 'application/pdf' }))
-      document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }))
+    const reads = await page.evaluate(async () => {
+      const read: string[] = []
+      const fetchBefore = window.fetch.bind(window)
+      window.fetch = (input, init) => {
+        read.push(`fetch ${input instanceof Request ? input.url : input.toString()}`)
+        return fetchBefore(input, init)
+      }
+      const file = new File(['%PDF-1.4'], 'dropped-late.pdf', { type: 'application/pdf' })
+      file.arrayBuffer = () => {
+        read.push('dropped-late.pdf')
+        return File.prototype.arrayBuffer.call(file)
+      }
+      // A real DataTransfer hands out copies of its files, so the drop carries this File object itself.
+      const event = new DragEvent('drop', { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'dataTransfer', { value: { files: [file] } })
+      document.body.dispatchEvent(event)
+      document.querySelector<HTMLButtonElement>('[data-sample="water-cycle-accessible.pdf"]')?.click()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      window.fetch = fetchBefore
+      return read
     })
+    assert(reads.length === 0, `read while busy: ${reads.join(', ')}`)
     await page.waitForFunction(() => document.getElementById('status')?.textContent.startsWith('Done.') === true && document.getElementById('results-heading')?.textContent === 'Results for water-cycle-with-problems.pdf', undefined, { timeout: 60_000 })
     const status = (await page.getByRole('status').textContent()) ?? ''
-    assert(status.endsWith('dropped-late.pdf was not opened, because another deck was being checked. Drop or choose it again now.'), status)
+    assert(status.endsWith('dropped-late.pdf, water-cycle-accessible.pdf were not opened, because another deck was being checked. Drop or choose them again now.'), status)
     return status
   })
 
