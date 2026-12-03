@@ -172,7 +172,7 @@ describe('companion documents for the sample decks', () => {
     // dir="auto" takes the first strong character, which would be the P of the label, so an Arabic
     // description ending in punctuation would be laid out left to right.
     const rtl: Companion = { title: 'T', language: 'ar', slides: [{ number: 1, title: null, blocks: [{ kind: 'image', alt: 'رسم بياني للماء.' }], reordered: false }] }
-    const finding: Finding = { check: 'small-text', box: null, text: 'التبخر.', measured: '12 pt', detail: 'Small.', fix: 'Larger.', estimate: false }
+    const finding: Finding = { check: 'small-text', box: null, text: 'التبخر.', measured: '12 pt', mark: '12 pt', detail: 'Small.', fix: 'Larger.', estimate: false }
     const html = companionHtml(rtl, 'deck.pdf', { deck: [], slides: [{ number: 1, findings: [finding] }] })
     expect(html).toContain('<p><strong>Picture:</strong> <span dir="auto">رسم بياني للماء.</span></p>')
     expect(html).toContain('<p><strong>Text too small</strong>: <span dir="auto">&quot;التبخر.&quot;</span></p>')
@@ -188,7 +188,7 @@ describe('companion documents for the sample decks', () => {
 
 describe('the author section of the text version', () => {
   const companion: Companion = { title: 'Deck', language: 'en', slides: [{ number: 1, title: 'Title', blocks: [], reordered: false }] }
-  const finding: Finding = { check: 'low-contrast', box: null, text: 'Pale <words>', measured: '2.84:1, text #999999 on #ffffff; normal text needs 4.5:1', detail: 'Estimated.', fix: 'Make the text darker or the background lighter until the ratio is at least 4.5:1.', estimate: true }
+  const finding: Finding = { check: 'low-contrast', box: null, text: 'Pale <words>', measured: '2.84:1, text #999999 on #ffffff; normal text needs 4.5:1', mark: '2.84:1', detail: 'Estimated.', fix: 'Make the text darker or the background lighter until the ratio is at least 4.5:1.', estimate: true }
   const fixes: AuthorFixes = { deck: [{ name: 'No tags', detail: 'Export with tags.' }], slides: [{ number: 1, findings: [] }, { number: 2, findings: [finding] }] }
 
   it('lists every finding with its measured value and how to fix it, after the slides, in the HTML version', () => {

@@ -200,6 +200,25 @@ describe('image and picture checks', () => {
   })
 })
 
+describe('the value drawn beside each box on the slide', () => {
+  const box = { x0: 60, y0: 200, x1: 300, y1: 230 }
+  const picture: SlideImage = { box: { x0: 40, y0: 180, x1: 920, y1: 356 }, status: 'undescribed', alt: null, emptyAlt: false, inTag: true }
+
+  it('is the measured value in a few words, the same number the finding states', () => {
+    const small = checkSlide(slide([line(0, 'Footnote', box, { size: 11 })]), none, DEFAULT_SETTINGS).findings[0]
+    expect(small?.mark).toBe('11 pt')
+    expect(small?.measured.startsWith(small.mark)).toBe(true)
+    const pale = checkSlide(slide([line(0, 'Pale', box, { size: 16 })]), new Map([[0, measured([0x99, 0x99, 0x99], [255, 255, 255])]]), { minSize: 12 }).findings[0]
+    expect(pale?.mark).toBe('2.84:1')
+    const busy = checkSlide(slide([line(0, 'Pale', box, { size: 16 })]), new Map([[0, measured([0x99, 0x99, 0x99], [255, 255, 255], true)]]), { minSize: 12 }).findings[0]
+    expect(busy?.mark).toBe('about 2.8:1')
+    const late = checkSlide(slide([line(1, 'Body', { x0: 60, y0: 300, x1: 300, y1: 330 }), line(0, 'Title', { x0: 60, y0: 60, x1: 300, y1: 90 }, { readPosition: 1 })].map((l, i) => ({ ...l, readPosition: i }))), none, DEFAULT_SETTINGS).findings.find((f) => f.check === 'reading-order')
+    expect(late?.mark).toBe('Read 2nd of 2')
+    const pictures = checkSlide(slide([], [picture]), none, DEFAULT_SETTINGS).findings
+    expect(pictures.map((f) => f.mark)).toEqual(['No alt text', 'No text layer'])
+  })
+})
+
 describe('how to fix each kind of finding', () => {
   const box = { x0: 60, y0: 200, x1: 300, y1: 230 }
 
