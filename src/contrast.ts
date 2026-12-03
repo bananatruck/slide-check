@@ -41,7 +41,7 @@ export type ColourSample =
       readonly ratio: number
       /** Share of the box covered by the background colour, 0 to 1. */
       readonly backgroundShare: number
-      /** True when no single colour covers half the box, so the background is a picture, a gradient or more than one colour. */
+      /** True when the background is a picture, a gradient or more than one colour: no single colour covers half the box, or a second colour is the background of a stretch of the line. */
       readonly busyBackground: boolean
     }
 
@@ -136,14 +136,34 @@ function readRegion(pixels: Uint8ClampedArray, width: number, x0: number, x1: nu
 }
 
 /**
+ * True when the colour group of the text read from the band covers more than half of every piece of
+ * the whole box height across a stretch at least one band height wide. Read over the whole height, a
+ * glyph covers far less than half of any piece, even in a heavy title, because the top and bottom of
+ * the box hold only ascenders and descenders; a second background, such as a banner the line runs
+ * onto, fills the whole height. The colour is then a background and not the text.
+ */
+function coversStretch(pixels: Uint8ClampedArray, width: number, x0: number, x1: number, box: { y0: number; y1: number; band: number }, whole: Region & { text: { key: number } }): boolean {
+  const piece = Math.max(2, Math.ceil(box.band / 2))
+  let run = 0
+  for (let px = x0; px + piece <= x1; px += piece) {
+    const region = readRegion(pixels, width, px, px + piece, box.y0, box.y1)
+    const covered = region !== null && region.backgroundKey === whole.text.key && region.backgroundKey !== whole.backgroundKey && region.backgroundCount * 2 > region.total
+    run = covered ? run + 1 : 0
+    if (run >= 2) return true
+  }
+  return false
+}
+
+/**
  * Estimates the text colour and the background colour inside a text box of a rendered slide.
  * The background is the most common colour; the text colour is, among the other common colours,
  * the one that contrasts most with it, which is the solid core of the glyphs rather than their
  * blended edges.
  *
- * When no colour covers half the box (a picture, a gradient, or a line that runs off a banner), one
- * reading of the whole box can take a second background colour for the text. The line is then read
- * in pieces about two band heights wide: the text colour is the one most pieces agree on, and the
+ * When no colour covers half the box (a picture, a gradient, or a line that runs off a banner), or
+ * when the colour picked as the text is itself the background of a stretch of the line wider than a
+ * glyph stroke (a banner covering a fifth of the line), one reading of the whole box can take a second
+ * background colour for the text. The line is then read in pieces about two band heights wide: the text colour is the one most pieces agree on, and the
  * ratio is the lowest between it and the background of any piece where it was found, so the part
  * of the line that is hardest to read decides.
  */
@@ -164,7 +184,9 @@ export function estimateTextColours(pixels: Uint8ClampedArray, width: number, he
   const backgroundShare = whole.backgroundCount / whole.total
   if (backgroundShare >= 0.5) {
     if (whole.text === null) return { kind: 'no-ink', background: whole.background }
-    return { kind: 'measured', text: whole.text.colour, background: whole.background, ratio: contrastRatio(whole.text.colour, whole.background), backgroundShare, busyBackground: false }
+    if (!coversStretch(pixels, width, x0, x1, { y0: boxTop, y1: boxBottom, band: y1 - y0 }, { ...whole, text: whole.text })) {
+      return { kind: 'measured', text: whole.text.colour, background: whole.background, ratio: contrastRatio(whole.text.colour, whole.background), backgroundShare, busyBackground: false }
+    }
   }
 
   const step = Math.max(1, 2 * (y1 - y0))
