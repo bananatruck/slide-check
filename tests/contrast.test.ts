@@ -89,6 +89,22 @@ describe('estimating text and background colour from pixels', () => {
     expect(sample.kind === 'measured' && sample.ratio).toBeCloseTo(1.92, 2)
   })
 
+  it('measures light text whose colour is close to the background instead of calling it no ink', () => {
+    // #f8f8f8 and white fall in the same colour group of 8 levels per channel, and #f0f0f0 does not;
+    // both are visible text and both get a ratio. By hand: #f8f8f8 on white is 1.062:1, #f0f0f0 1.140:1.
+    for (const [grey, expected] of [[248, 1.062], [240, 1.14]] as const) {
+      const px = canvas(W, H, [255, 255, 255])
+      for (let i = 0; i < 8; i += 1) paint(px, W, 5 + i * 12, 8, 4, 24, [grey, grey, grey])
+      const sample = estimateTextColours(px, W, H, box)
+      expect(sample.kind).toBe('measured')
+      if (sample.kind !== 'measured') return
+      expect(sample.text).toEqual([grey, grey, grey])
+      expect(sample.background).toEqual([255, 255, 255])
+      expect(sample.ratio).toBeCloseTo(expected, 3)
+      expect(sample.busyBackground).toBe(false)
+    }
+  })
+
   it('says when no ink can be seen in the box', () => {
     const px = canvas(W, H, [255, 255, 255])
     expect(estimateTextColours(px, W, H, box).kind).toBe('no-ink')
