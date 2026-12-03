@@ -3,94 +3,236 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Find the reading barriers in a lecture slide PDF and get a text version a screen reader handles well. The file never leaves your browser." />
+    <meta name="description" content="Before you present, find the slides some of your audience cannot read. Slide Check measures every slide of a PDF deck in your browser and shows each barrier with how to fix it. Nothing is uploaded." />
     <meta name="color-scheme" content="light dark" />
-    <title>Slide Check app: check a slide deck for reading barriers</title>
+    <title>Slide Check: find the slides your audience cannot read, before you present</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23ff74ae'/%3E%3Crect x='3' y='4.5' width='10' height='7' rx='1' fill='none' stroke='%23151413' stroke-width='1.6'/%3E%3C/svg%3E" />
+    <link rel="preload" href="/node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/node_modules/@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/node_modules/@fontsource/dm-sans/files/dm-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
   </head>
-  <body>
+  <body class="landing">
     <a class="skip-link" href="#main">Skip to main content</a>
-    <header class="topbar app-topbar">
+    <header class="topbar">
       <div class="topbar-in">
-        <h1 class="wordmark"><svg class="logo" width="24" height="24" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="#ff74ae"/><rect x="3" y="4.5" width="10" height="7" rx="1" fill="none" stroke="#151413" stroke-width="1.6"/></svg>Slide Check</h1>
-        <p class="pill">Nothing is uploaded</p>
+        <a class="wordmark" href="./"><svg class="logo" width="24" height="24" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="#ff74ae"/><rect x="3" y="4.5" width="10" height="7" rx="1" fill="none" stroke="#151413" stroke-width="1.6"/></svg>Slide Check</a>
+        <nav aria-label="On this page">
+          <ul class="anchors">
+            <li><a href="#how">How it works</a></li>
+            <li><a href="#example">Example</a></li>
+            <li><a href="#limits">Limits</a></li>
+          </ul>
+        </nav>
+        <div class="topbar-end">
+          <a class="quiet" href="https://github.com/bananatruck/slide-check">Source code</a>
+          <a class="btn fill small" href="app/">Open the app</a>
+        </div>
       </div>
     </header>
 
-    <main id="main" class="wrap">
-      <div class="site-header">
-        <p class="lede">Find the slides some of your audience cannot read, before you present</p>
-        <p class="privacy">Every barrier is measured, boxed on the slide and paired with how to fix it, and you get a text version of the deck that a screen reader handles well.</p>
-        <p class="privacy"><strong>Your file stays on your device.</strong> It is read in this browser tab and never uploaded. After your first visit this page also works offline.</p>
-      </div>
-
-      <section aria-labelledby="choose-heading" class="choose">
-        <h2 id="choose-heading">Choose a slide deck</h2>
-        <div class="picker" id="drop-zone">
-          <label for="file-input">PDF slide deck</label>
-          <input id="file-input" type="file" accept="application/pdf,.pdf" aria-describedby="file-hint" />
-          <p id="file-hint" class="hint">Export the slides to PDF from PowerPoint, Keynote or Google Slides first. You can also drop a PDF onto this page.</p>
+    <main id="main">
+      <section class="hero wrap" aria-labelledby="hero-h">
+        <div class="hero-left">
+          <p class="pill status-pill"><span class="dot" aria-hidden="true"></span>Runs in your browser tab, nothing uploaded</p>
+          <h1 id="hero-h">Find the slides your audience cannot read, before you present</h1>
         </div>
-        <p id="sample-intro">Or try one of two made-up sample decks:</p>
-        <div class="buttons" role="group" aria-labelledby="sample-intro">
-          <button type="button" data-sample="water-cycle-with-problems.pdf">Sample deck with problems</button>
-          <button type="button" data-sample="water-cycle-accessible.pdf">Accessible sample deck</button>
+        <div class="hero-right">
+          <p>Drop in your deck as a PDF. Every slide is measured, and each barrier is boxed where it sits, with the number it found and how to fix it.</p>
+          <p>Measured, never guessed. Your file stays in this tab: no server, no upload, no account.</p>
+          <a class="btn fill" href="app/">Open the app <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
         </div>
-        <p id="status" class="status" role="status" aria-live="polite"></p>
-        <details class="settings">
-          <summary>Settings</summary>
-          <label for="min-size">Smallest text size allowed, in points on a 7.5 inch tall slide</label>
-          <input id="min-size" type="number" inputmode="numeric" min="8" max="60" step="1" value="18" aria-describedby="min-size-hint" />
-          <p id="min-size-hint" class="hint">18 pt is a common rule of thumb for projected slides; some guides ask for 24 pt. Results update when you change it.</p>
-        </details>
-      </section>
-
-      <section id="results" aria-labelledby="results-heading" hidden>
-        <h2 id="results-heading" tabindex="-1">Results</h2>
-        <p id="sample-note" class="sample-note" hidden><span class="pill">Made-up sample deck, built into this page</span></p>
-        <div id="deck-summary"></div>
-        <section aria-labelledby="text-version-heading" class="text-version">
-          <h3 id="text-version-heading">Text version of the deck</h3>
-          <p>One heading per slide, the slide's text in reading order, and every picture with its alt text or a note that it has none. At the end, a section for the deck's author lists each barrier found and how to fix it. Save it to read offline, with a screen reader, or at any text size.</p>
-          <div class="buttons">
-            <button type="button" id="download-html">Download as web page (.html)</button>
-            <button type="button" id="download-text">Download as plain text (.txt)</button>
-          </div>
-          <details>
-            <summary>Preview the text version</summary>
-            <pre id="text-preview" class="preview" tabindex="0" aria-label="Text version preview"></pre>
-          </details>
-        </section>
-        <div class="filter">
-          <input type="checkbox" id="only-problems" />
-          <label for="only-problems">Show only slides with findings</label>
-        </div>
-        <div id="slides"></div>
-      </section>
-
-      <section aria-labelledby="about-heading" class="about">
-        <h2 id="about-heading">What is measured, and what a PDF cannot tell</h2>
-        <ul>
-          <li><strong>Text too small:</strong> the size of each line from the PDF's text layer, scaled to a 7.5 inch tall slide, against the minimum in Settings. A portrait page is read as a printed handout: its real size, against 12 pt.</li>
-          <li><strong>Low contrast:</strong> the slide is rendered in this browser, and the text colour and the background colour behind each line are read from the pixels and compared with the WCAG 2 formula (4.5:1, or 3:1 for large text). This is an estimate: anti-aliasing, thin fonts, gradients and photos all move it, and the result says so.</li>
-          <li><strong>Image with no text alternative:</strong> every picture drawn on the slide, checked against the PDF's tags for alt text or a decoration mark. Whether an untagged picture is only decoration is something only the author knows. Alt text that exists is shown for you to judge; it is not graded.</li>
-          <li><strong>Reading order out of place:</strong> the order a screen reader gets (the tag order, or the order text is written in the file when there are no tags) compared with where each line sits. A line is flagged when it is read after a line below it in the same column; two columns read one after the other are fine.</li>
-          <li><strong>Text only in a picture:</strong> a slide with pictures and no text layer at all. There is no text recognition here, so words in a picture on a slide that also has real text are not caught.</li>
+        <ul class="tags" aria-label="What it checks">
+          <li>Text too small</li>
+          <li>Low contrast</li>
+          <li>Pictures with no alt text</li>
+          <li>Reading order</li>
+          <li>Words only in a picture</li>
+          <li>A text version for screen readers</li>
         </ul>
+      </section>
+
+      <section class="art wrap" aria-label="The app, checking the made-up sample deck live in this tab">
+        <div class="paint-panel">
+          <svg class="paint" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="paint-base" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ffe1ec" />
+                <stop offset="0.4" stop-color="#ffb3cf" />
+                <stop offset="0.72" stop-color="#ff86b6" />
+                <stop offset="1" stop-color="#ffd4e4" />
+              </linearGradient>
+              <filter id="paint-brush" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+                <feTurbulence type="fractalNoise" baseFrequency="0.0019 0.017" numOctaves="3" seed="7" result="noise" />
+                <feDisplacementMap in="SourceGraphic" in2="noise" scale="190" xChannelSelector="R" yChannelSelector="G" result="moved" />
+                <feGaussianBlur in="moved" stdDeviation="4" />
+              </filter>
+            </defs>
+            <rect width="1200" height="760" fill="url(#paint-base)" />
+            <g filter="url(#paint-brush)" transform="rotate(16 600 380)">
+              <rect x="-300" y="-60" width="1800" height="80" fill="#ffc2d8" opacity="0.8" />
+              <rect x="-300" y="50" width="1800" height="120" fill="#ff74ae" opacity="0.45" />
+              <rect x="-300" y="210" width="1800" height="60" fill="#fff0f5" opacity="0.8" />
+              <rect x="-300" y="300" width="1800" height="150" fill="#f25a97" opacity="0.4" />
+              <rect x="-300" y="480" width="1800" height="55" fill="#ffe6ef" opacity="0.75" />
+              <rect x="-300" y="570" width="1800" height="130" fill="#e8508e" opacity="0.35" />
+              <rect x="-300" y="730" width="1800" height="90" fill="#ffd0e1" opacity="0.8" />
+            </g>
+          </svg>
+          <div class="art-controls">
+            <button type="button" id="demo-toggle" class="pill demo-toggle" hidden>Pause the walkthrough</button>
+          </div>
+          <figure class="window" id="demo">
+            <div class="window-bar">
+              <span class="window-name"><svg class="logo" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="#ff74ae"/><rect x="3" y="4.5" width="10" height="7" rx="1" fill="none" stroke="#151413" stroke-width="1.6"/></svg>Slide Check</span>
+              <span class="window-file">Made-up sample deck</span>
+            </div>
+            <div class="window-body" inert>
+              <div class="demo-bay">
+                <p class="demo-drop">Try a made-up sample:</p>
+                <div class="demo-buttons">
+                  <span class="demo-button" id="demo-press">Sample deck with problems</span>
+                  <span class="demo-button">Accessible sample deck</span>
+                </div>
+                <p id="demo-status" class="status"></p>
+              </div>
+              <div class="demo-result" id="demo-result" data-state="idle">
+                <p class="demo-idle">The slides and their findings appear here.</p>
+              </div>
+            </div>
+            <figcaption class="window-note" id="demo-note">Sample data: a made-up five-slide lesson with planted problems, built into the page and checked live in this tab when the page opened. The walkthrough replays that check.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="fact-strip wrap" aria-label="What is true of every check">
+        <div class="fact">
+          <h2>Your file stays in this tab</h2>
+          <p>It is read and drawn by pdf.js in your browser. The site is static files: there is nothing to upload to.</p>
+        </div>
+        <div class="fact">
+          <h2>Works with the network off</h2>
+          <p>After the first visit, the page and both sample decks keep working offline. The browser test switches the network off to prove it.</p>
+        </div>
+        <div class="fact">
+          <h2>Every finding shows its number</h2>
+          <p>A size in points, a contrast ratio, a place in the reading order. The one estimate, contrast, says so.</p>
+        </div>
+        <div class="fact">
+          <h2>Re-run every claim</h2>
+          <p><code>pnpm test</code> runs the unit tests and <code>pnpm e2e</code> checks the built page in a headless browser, axe-core included.</p>
+        </div>
+      </section>
+
+      <section id="how" class="how wrap" aria-labelledby="how-h">
+        <div class="section-head">
+          <h2 id="how-h">How it checks a deck</h2>
+          <p>The PDF knows the size of every line, the order a screen reader gets, and which pictures have a description. The colours come from the slide itself, drawn in your browser.</p>
+        </div>
+        <div class="diagram">
+          <ol class="flow">
+            <li class="node">
+              <h3>Your PDF</h3>
+              <p>Exported from PowerPoint, Keynote or Google Slides, and chosen or dropped onto the page.</p>
+            </li>
+            <li class="node split">
+              <div class="node">
+                <h3>Read from the file</h3>
+                <p>Each line's size and place, the tag order a screen reader follows, and every picture with its alt text or none.</p>
+              </div>
+              <div class="node pixels">
+                <h3>Read from the pixels</h3>
+                <p>The slide is drawn at about 2000 pixels wide, and the text and background colour behind each line are measured.</p>
+              </div>
+            </li>
+            <li class="node">
+              <h3>Five checks</h3>
+              <p>Text too small, low contrast, pictures with no text alternative, reading order out of place, and words only in a picture.</p>
+            </li>
+            <li class="node">
+              <h3>What you get</h3>
+              <p>Each barrier boxed on its slide with its number and how to fix it, and a text version of the deck in reading order.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="proofs wrap" aria-label="The app at work on the made-up sample deck">
+        <div class="proof">
+          <div class="proof-text">
+            <h2>The barrier is marked where it is</h2>
+            <p>A box goes around the problem, and a tag beside it carries the finding's number and the value measured. The tags are placed so they cover none of the slide's own text.</p>
+            <p class="proof-src">Live, slide 3 of the made-up sample deck.</p>
+          </div>
+          <div class="proof-live proof-slide" id="proof-slide"><p class="proof-wait">Checking the sample deck.</p></div>
+        </div>
+        <div class="proof flip">
+          <div class="proof-text">
+            <h2>Every finding says how to fix it</h2>
+            <p>The size or ratio to reach, which way to move the colours, or where alt text and reading order are set in your slides.</p>
+            <p class="proof-src">Live, the findings on slide 2 of the made-up sample deck.</p>
+          </div>
+          <div class="proof-live" id="proof-fix"><p class="proof-wait">Checking the sample deck.</p></div>
+        </div>
+        <div class="proof">
+          <div class="proof-text">
+            <h2>A text version for the student who needs one today</h2>
+            <p>One heading per slide, the reading order repaired, and every picture with its alt text or a note that it has none. It downloads as a web page or plain text.</p>
+            <p class="proof-src">Live, the start of the sample deck's text version.</p>
+          </div>
+          <pre class="proof-live text-peek" id="proof-text" tabindex="0" aria-label="The start of the sample deck's text version">Checking the sample deck.</pre>
+        </div>
+      </section>
+
+      <section id="example" class="example wrap" aria-labelledby="example-h">
+        <div class="example-card">
+          <p class="pill scenario">A made-up scenario</p>
+          <h2 id="example-h">Dana posts her slides tonight</h2>
+          <ol class="story">
+            <li>Say Dana teaches earth science, and tonight she posts this week's slides as a PDF that looks fine on her screen.</li>
+            <li>For a student with low vision, or one who uses a screen reader, the same file can be pale text, tiny print and silence. A checklist tells Dana the rules, but not which slide breaks them or by how much.</li>
+            <li>She drops the deck into Slide Check before she posts. On the made-up sample deck, the title of slide 1 reads:</li>
+          </ol>
+          <div class="story-reading" id="story-reading"><span class="story-wait">Checking the sample deck.</span></div>
+          <p class="story-end">The fix is one line away. Next week, before she posts, she already knows what every student will get.</p>
+        </div>
+      </section>
+
+      <section id="limits" class="limits wrap" aria-labelledby="limits-h">
+        <div class="limits-main">
+          <h2 id="limits-h">What it cannot tell you</h2>
+          <ul>
+            <li>Contrast is an estimate from rendered pixels. Gradients, photos and thin fonts move it, and every contrast finding says so.</li>
+            <li>It does not grade alt text, read the words inside pictures, or fix the PDF. Fixes belong in the original slides, then a fresh export.</li>
+            <li>A picture of words on a slide that also has real text is not caught: there is no text recognition.</li>
+            <li>It reads PDF only, and it has not yet been tried on real lecture decks or with a real screen reader. The sample decks are made up.</li>
+          </ul>
+        </div>
+        <div class="limits-side">
+          <h2>How this was made</h2>
+          <p>Slide Check was built by AI coding agents directed by the author, Kesh, inside the event's submission window, with no pre-existing code.</p>
+          <p>The app itself uses no AI model. Every finding shown on this page comes from the check of the sample deck that ran in this tab.</p>
+        </div>
+      </section>
+
+      <section class="band" aria-labelledby="band-h">
+        <div class="wrap band-in">
+          <h2 id="band-h">Know before you present</h2>
+          <a class="btn band-btn" href="app/">Open the app <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9.5M8.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        </div>
       </section>
     </main>
 
-    <footer class="site-footer">
-      <div class="wrap">
-        <p id="network-status" class="network" hidden>You are offline. Slide Check keeps working from the copy saved in this browser.</p>
-        <p id="offline-status">Checking whether this page is ready to work offline.</p>
-        <p>Slide Check is open source under the MIT licence: <a href="https://github.com/bananatruck/slide-check">source code</a>. PDF reading by pdf.js (Apache 2.0). Fonts: Space Grotesk, DM Sans and JetBrains Mono (SIL Open Font License).</p>
-      </div>
+    <footer class="foot wrap">
+      <a class="wordmark" href="./">Slide Check</a>
+      <ul>
+        <li><a href="https://github.com/bananatruck/slide-check">Source code</a></li>
+        <li><a href="https://github.com/bananatruck/slide-check#status">How it was made</a></li>
+        <li><a href="https://github.com/bananatruck/slide-check/blob/main/LICENSE">MIT licence</a></li>
+        <li><a href="https://github.com/bananatruck/slide-check#third-party-software-and-licences">Third-party notices</a></li>
+      </ul>
+      <p id="offline-status" class="foot-note">Checking whether this page is ready to work offline.</p>
     </footer>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/landing.ts"></script>
   </body>
 </html>

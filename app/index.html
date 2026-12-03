@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Find the reading barriers in a lecture slide PDF and get a text version a screen reader handles well. The file never leaves your browser." />
+    <meta name="color-scheme" content="light dark" />
+    <title>Slide Check app: check a slide deck for reading barriers</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23ff74ae'/%3E%3Crect x='3' y='4.5' width='10' height='7' rx='1' fill='none' stroke='%23151413' stroke-width='1.6'/%3E%3C/svg%3E" />
+    <link rel="preload" href="/node_modules/@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/node_modules/@fontsource/dm-sans/files/dm-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <header class="topbar app-topbar">
+      <div class="topbar-in">
+        <h1 class="wordmark"><svg class="logo" width="24" height="24" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="#ff74ae"/><rect x="3" y="4.5" width="10" height="7" rx="1" fill="none" stroke="#151413" stroke-width="1.6"/></svg>Slide Check</h1>
+        <p class="pill">Nothing is uploaded</p>
+      </div>
+    </header>
+
+    <main id="main" class="wrap">
+      <div class="site-header">
+        <p class="lede">Find the slides some of your audience cannot read, before you present</p>
+        <p class="privacy">Every barrier is measured, boxed on the slide and paired with how to fix it, and you get a text version of the deck that a screen reader handles well.</p>
+        <p class="privacy"><strong>Your file stays on your device.</strong> It is read in this browser tab and never uploaded. After your first visit this page also works offline.</p>
+      </div>
+
+      <section aria-labelledby="choose-heading" class="choose">
+        <h2 id="choose-heading">Choose a slide deck</h2>
+        <div class="picker" id="drop-zone">
+          <label for="file-input">PDF slide deck</label>
+          <input id="file-input" type="file" accept="application/pdf,.pdf" aria-describedby="file-hint" />
+          <p id="file-hint" class="hint">Export the slides to PDF from PowerPoint, Keynote or Google Slides first. You can also drop a PDF onto this page.</p>
+        </div>
+        <p id="sample-intro">Or try one of two made-up sample decks:</p>
+        <div class="buttons" role="group" aria-labelledby="sample-intro">
+          <button type="button" data-sample="water-cycle-with-problems.pdf">Sample deck with problems</button>
+          <button type="button" data-sample="water-cycle-accessible.pdf">Accessible sample deck</button>
+        </div>
+        <p id="status" class="status" role="status" aria-live="polite"></p>
+        <details class="settings">
+          <summary>Settings</summary>
+          <label for="min-size">Smallest text size allowed, in points on a 7.5 inch tall slide</label>
+          <input id="min-size" type="number" inputmode="numeric" min="8" max="60" step="1" value="18" aria-describedby="min-size-hint" />
+          <p id="min-size-hint" class="hint">18 pt is a common rule of thumb for projected slides; some guides ask for 24 pt. Results update when you change it.</p>
+        </details>
+      </section>
+
+      <section id="results" aria-labelledby="results-heading" hidden>
+        <h2 id="results-heading" tabindex="-1">Results</h2>
+        <p id="sample-note" class="sample-note" hidden><span class="pill">Made-up sample deck, built into this page</span></p>
+        <div id="deck-summary"></div>
+        <section aria-labelledby="text-version-heading" class="text-version">
+          <h3 id="text-version-heading">Text version of the deck</h3>
+          <p>One heading per slide, the slide's text in reading order, and every picture with its alt text or a note that it has none. At the end, a section for the deck's author lists each barrier found and how to fix it. Save it to read offline, with a screen reader, or at any text size.</p>
+          <div class="buttons">
+            <button type="button" id="download-html">Download as web page (.html)</button>
+            <button type="button" id="download-text">Download as plain text (.txt)</button>
+          </div>
+          <details>
+            <summary>Preview the text version</summary>
+            <pre id="text-preview" class="preview" tabindex="0" aria-label="Text version preview"></pre>
+          </details>
+        </section>
+        <div class="filter">
+          <input type="checkbox" id="only-problems" />
+          <label for="only-problems">Show only slides with findings</label>
+        </div>
+        <div id="slides"></div>
+      </section>
+
+      <section aria-labelledby="about-heading" class="about">
+        <h2 id="about-heading">What is measured, and what a PDF cannot tell</h2>
+        <ul>
+          <li><strong>Text too small:</strong> the size of each line from the PDF's text layer, scaled to a 7.5 inch tall slide, against the minimum in Settings. A portrait page is read as a printed handout: its real size, against 12 pt.</li>
+          <li><strong>Low contrast:</strong> the slide is rendered in this browser, and the text colour and the background colour behind each line are read from the pixels and compared with the WCAG 2 formula (4.5:1, or 3:1 for large text). This is an estimate: anti-aliasing, thin fonts, gradients and photos all move it, and the result says so.</li>
+          <li><strong>Image with no text alternative:</strong> every picture drawn on the slide, checked against the PDF's tags for alt text or a decoration mark. Whether an untagged picture is only decoration is something only the author knows. Alt text that exists is shown for you to judge; it is not graded.</li>
+          <li><strong>Reading order out of place:</strong> the order a screen reader gets (the tag order, or the order text is written in the file when there are no tags) compared with where each line sits. A line is flagged when it is read after a line below it in the same column; two columns read one after the other are fine.</li>
+          <li><strong>Text only in a picture:</strong> a slide with pictures and no text layer at all. There is no text recognition here, so words in a picture on a slide that also has real text are not caught.</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <p id="network-status" class="network" hidden>You are offline. Slide Check keeps working from the copy saved in this browser.</p>
+        <p id="offline-status">Checking whether this page is ready to work offline.</p>
+        <p><a href="../">About Slide Check</a>: what it measures, an example, and its limits.</p>
+        <p>Slide Check is open source under the MIT licence: <a href="https://github.com/bananatruck/slide-check">source code</a>. PDF reading by pdf.js (Apache 2.0). Fonts: Space Grotesk, DM Sans and JetBrains Mono (SIL Open Font License).</p>
+      </div>
+    </footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

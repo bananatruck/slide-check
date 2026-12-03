@@ -231,9 +231,6 @@ summary {
   margin: 0 0 1.5rem;
 }
 
-.sample-note[hidden] {
-  display: none;
-}
 
 .sample-note .pill {
   background: var(--wash);
