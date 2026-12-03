@@ -45,9 +45,9 @@ The five checks:
 - Low contrast: the slide is rendered in the browser, the text and background colours of each line are read from the pixels, and the ratio is computed with the WCAG 2 formula (4.5:1, or 3:1 for large text). This is labelled as an estimate.
 - Image with no text alternative: every image drawn on the slide, checked against the PDF's tags for alt text or a decoration mark.
 - Reading order out of place: a line a screen reader reaches after a line below it in the same column, with the full order a screen reader gets.
-- Text only in a picture: a slide with pictures and no text layer at all.
+- Text only in a picture: a slide with pictures and no readable text (no text layer at all, or only text marked as decoration).
 
-The file as a whole is also checked for tags, a document language, a title, and whether any slide has a text layer at all (a scanned deck, or one whose text was turned into pictures or outlines, is said to be one rather than passed).
+The file as a whole is also checked for tags, a document language, a title, and whether any slide has a text layer at all or readable text not marked as decoration (a scanned deck, or one whose text was turned into pictures or outlines, is said to be one rather than passed).
 The text version, as HTML or plain text, has one heading per slide, the reading order repaired, bullets as real lists, and every picture with its alt text or a note that it has none. It ends with a section for the deck's author that repeats each barrier and how to fix it.
 
 It serves two of the challenge's starting points: Understand and Interact (a readable version of the deck for screen reader users, and a list of what to fix), and Connect (the file never leaves the device, and after the first visit the page and both samples work with no network).

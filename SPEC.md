@@ -22,7 +22,7 @@ Every finding also says how to fix it, in plain words, with the number to reach 
 | Low contrast | Contrast ratio between the text colour and the background colour behind it | WCAG 2 contrast ratio formula; below 4.5:1, or 3:1 for large text | Pixels of the slide rendered in the browser (an estimate, see limits) |
 | Image with no text alternative | Images drawn on the slide that are not inside a tagged Figure with `/Alt` text and not marked as decoration | Every drawn image needs a text alternative or an Artifact mark | The PDF operator list and structure tree |
 | Scrambled reading order | Pairs of text lines where the lower line, in the same column, is read before the upper one | Any such pair | The order a screen reader gets (the tag order when the PDF is tagged, the content stream order when it is not) compared with positions on the slide |
-| Text only in pictures | A slide with images and no text layer at all | Any such slide | The text layer and the operator list |
+| Text only in pictures | A slide with images and no readable text: no text layer at all, or only text marked as decoration | Any such slide | The text layer and the operator list |
 
 Deck-level facts, reported once: whether the PDF is tagged, whether it declares a document language, whether it has a title, and the page count.
 
