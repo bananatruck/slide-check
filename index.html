@@ -5,22 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Find the reading barriers in a lecture slide PDF and get a text version a screen reader handles well. The file never leaves your browser." />
     <meta name="color-scheme" content="light dark" />
-    <title>Slide Check: find the slides your students cannot read</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23fff'/%3E%3Crect x='2' y='4' width='12' height='8' fill='none' stroke='%23a0156a' stroke-width='2'/%3E%3C/svg%3E" />
-    <link rel="preload" href="/node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/node_modules/@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <title>Slide Check app: check a slide deck for reading barriers</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23ff74ae'/%3E%3Crect x='3' y='4.5' width='10' height='7' rx='1' fill='none' stroke='%23151413' stroke-width='1.6'/%3E%3C/svg%3E" />
+    <link rel="preload" href="/node_modules/@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/node_modules/@fontsource/dm-sans/files/dm-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to main content</a>
-    <header class="site-header">
-      <div class="wrap">
-        <h1>Slide Check</h1>
-        <p class="lede">Find the reading barriers in a lecture slide deck, slide by slide, and get a text version that a screen reader handles well.</p>
-        <p class="privacy"><strong>Your file stays on your device.</strong> It is read in this browser tab and never uploaded. After your first visit this page also works offline.</p>
+    <header class="topbar app-topbar">
+      <div class="topbar-in">
+        <h1 class="wordmark"><svg class="logo" width="24" height="24" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="#ff74ae"/><rect x="3" y="4.5" width="10" height="7" rx="1" fill="none" stroke="#151413" stroke-width="1.6"/></svg>Slide Check</h1>
+        <p class="pill">Nothing is uploaded</p>
       </div>
     </header>
 
     <main id="main" class="wrap">
+      <div class="site-header">
+        <p class="lede">Find the slides some of your audience cannot read, before you present</p>
+        <p class="privacy">Every barrier is measured, boxed on the slide and paired with how to fix it, and you get a text version of the deck that a screen reader handles well.</p>
+        <p class="privacy"><strong>Your file stays on your device.</strong> It is read in this browser tab and never uploaded. After your first visit this page also works offline.</p>
+      </div>
+
       <section aria-labelledby="choose-heading" class="choose">
         <h2 id="choose-heading">Choose a slide deck</h2>
         <div class="picker" id="drop-zone">
@@ -44,6 +51,7 @@
 
       <section id="results" aria-labelledby="results-heading" hidden>
         <h2 id="results-heading" tabindex="-1">Results</h2>
+        <p id="sample-note" class="sample-note" hidden><span class="pill">Made-up sample deck, built into this page</span></p>
         <div id="deck-summary"></div>
         <section aria-labelledby="text-version-heading" class="text-version">
           <h3 id="text-version-heading">Text version of the deck</h3>
@@ -80,7 +88,7 @@
       <div class="wrap">
         <p id="network-status" class="network" hidden>You are offline. Slide Check keeps working from the copy saved in this browser.</p>
         <p id="offline-status">Checking whether this page is ready to work offline.</p>
-        <p>Slide Check is open source under the MIT licence: <a href="https://github.com/bananatruck/slide-check">source code</a>. PDF reading by pdf.js (Apache 2.0).</p>
+        <p>Slide Check is open source under the MIT licence: <a href="https://github.com/bananatruck/slide-check">source code</a>. PDF reading by pdf.js (Apache 2.0). Fonts: Space Grotesk, DM Sans and JetBrains Mono (SIL Open Font License).</p>
       </div>
     </footer>
     <script type="module" src="/src/main.ts"></script>

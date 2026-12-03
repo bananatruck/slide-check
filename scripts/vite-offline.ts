@@ -121,8 +121,10 @@ export function offline(): Plugin {
         this.emitFile({ type: 'asset', fileName: path, source })
         hash.update(path).update(source)
       }
-      // The page's typeface is shipped under the SIL Open Font License, which travels with the font files.
-      this.emitFile({ type: 'asset', fileName: 'assets/LICENSE-atkinson-hyperlegible.txt', source: readFileSync(join(import.meta.dirname, '..', 'node_modules', '@fontsource', 'atkinson-hyperlegible', 'LICENSE')) })
+      // The page's typefaces are shipped under the SIL Open Font License, which travels with the font files.
+      for (const font of ['space-grotesk', 'dm-sans', 'jetbrains-mono']) {
+        this.emitFile({ type: 'asset', fileName: `assets/LICENSE-${font}.txt`, source: readFileSync(join(import.meta.dirname, '..', 'node_modules', '@fontsource', font, 'LICENSE')) })
+      }
       const precache = new Set<string>([base])
       for (const [fileName, output] of Object.entries(bundle).sort(([a], [b]) => a.localeCompare(b))) {
         hash.update(fileName).update(output.type === 'chunk' ? output.code : output.source)

@@ -80,7 +80,7 @@ It checks the planted findings from real rendered pixels, keyboard-only use (inc
 Standard PDF fonts are rendered from the fonts shipped with pdf.js rather than system fonts, so the pixels measured are the same on every machine.
 
 The page follows what it checks: native controls with labels, a skip link, visible focus, a polite status line for progress, focus moved to the results when they are ready, light and dark colour schemes with text at 7:1 or more (WCAG AAA, checked by a unit test), one accent colour that always comes with a second cue (a box, a tag with words, a bar with a mark), no motion, and a single-column layout at phone width.
-It is set in Atkinson Hyperlegible, a typeface drawn by the Braille Institute for readers with low vision, served from the site itself.
+It is set in DM Sans for text, Space Grotesk for headings and JetBrains Mono for measured values, all served from the site itself.
 It has been checked with axe-core and keyboard-only use in headless Chromium. It has not been tried with a real screen reader yet.
 
 ## Size, for slow connections and old phones
@@ -113,7 +113,9 @@ Shipped in the site:
 | Part | Licence |
 |---|---|
 | [pdf.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist` 6.5.438) | Apache-2.0 |
-| Atkinson Hyperlegible regular and bold, Latin (`@fontsource/atkinson-hyperlegible` 5.3.0) | SIL Open Font License 1.1, `assets/LICENSE-atkinson-hyperlegible.txt` |
+| Space Grotesk 500, Latin (`@fontsource/space-grotesk` 5.3.0) | SIL Open Font License 1.1, `assets/LICENSE-space-grotesk.txt` |
+| DM Sans 400 and 700, Latin (`@fontsource/dm-sans` 5.3.0) | SIL Open Font License 1.1, `assets/LICENSE-dm-sans.txt` |
+| JetBrains Mono 600, Latin (`@fontsource/jetbrains-mono` 5.3.0) | SIL Open Font License 1.1, `assets/LICENSE-jetbrains-mono.txt` |
 | Liberation Sans fonts, shipped with pdf.js | Liberation font licence (GPLv2 with font exception), `pdfjs/standard_fonts/LICENSE_LIBERATION` |
 | Foxit fonts from PDFium, shipped with pdf.js | BSD-3-Clause style, `pdfjs/standard_fonts/LICENSE_FOXIT` |
 | Adobe CMaps, shipped with pdf.js | BSD-3-Clause style, `pdfjs/cmaps/LICENSE` |
