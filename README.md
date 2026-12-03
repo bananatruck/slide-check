@@ -3,7 +3,7 @@
 Find the slides your students cannot read, before the lecture.
 
 Slide Check is a web page that takes a lecture slide deck saved as PDF and lists, slide by slide, the reading barriers it puts up: text too small to read when projected or on a phone, low contrast, pictures with no text alternative, a reading order that scrambles for a screen reader, and slides whose words exist only as a picture.
-Every finding shows the slide, a numbered box where the problem is, the measured value, and how to fix it: the size or ratio to reach, which way to change the colours, or where alt text and reading order are set.
+Every finding shows the slide, a numbered box where the problem is with the measured value beside it, the same value in the finding, and how to fix it: the size or ratio to reach, which way to change the colours, or where alt text and reading order are set.
 It also builds a plain text version of the deck, one heading per slide, that a screen reader handles well and that can be saved and read offline; it ends with a section for the deck's author that repeats each finding and how to fix it.
 
 The PDF never leaves the browser tab: there is no server, no upload, no account and no analytics.
@@ -13,7 +13,7 @@ A deck of your own whose fonts need a character map (CMap, used mostly by Chines
 - Live site: https://bananatruck.github.io/slide-check/ (published by the Pages workflow in this repository)
 - Two made-up sample decks are built in, so it can be tried without a file of your own.
 
-![Slide 1 of the sample deck with problems: a numbered box around a light grey title measured at 2.07:1, and a 12 pt footer](docs/slide-1-findings.png)
+![Slide 1 of the sample deck with problems: a box around a light grey title with a tag reading 2.07:1, and a box around a footer with a tag reading 12 pt, each repeated at the head of the finding that explains it](docs/slide-1-findings.png)
 
 ## Who it is for
 
@@ -113,7 +113,7 @@ Shipped in the site:
 | Part | Licence |
 |---|---|
 | [pdf.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist` 6.5.438) | Apache-2.0 |
-| [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) regular and bold, Latin (`@fontsource/atkinson-hyperlegible` 5.3.0) | SIL Open Font License 1.1, `assets/LICENSE-atkinson-hyperlegible.txt` |
+| Atkinson Hyperlegible regular and bold, Latin (`@fontsource/atkinson-hyperlegible` 5.3.0) | SIL Open Font License 1.1, `assets/LICENSE-atkinson-hyperlegible.txt` |
 | Liberation Sans fonts, shipped with pdf.js | Liberation font licence (GPLv2 with font exception), `pdfjs/standard_fonts/LICENSE_LIBERATION` |
 | Foxit fonts from PDFium, shipped with pdf.js | BSD-3-Clause style, `pdfjs/standard_fonts/LICENSE_FOXIT` |
 | Adobe CMaps, shipped with pdf.js | BSD-3-Clause style, `pdfjs/cmaps/LICENSE` |

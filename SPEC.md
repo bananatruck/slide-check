@@ -11,7 +11,7 @@ Drop a lecture slide deck saved as PDF into a web page and get, for every slide,
 
 ## The barriers it measures
 
-Every finding is computed from the file and shown with the slide thumbnail, a numbered box on the thumbnail where the finding has a position, and the measured value.
+Every finding is computed from the file and shown with the slide thumbnail, a numbered box on the thumbnail where the finding has a position, with the measured value in a tag beside it, and the measured value in the finding.
 Nothing is guessed.
 Where a value is an estimate, the finding says so and says why.
 Every finding also says how to fix it, in plain words, with the number to reach where there is one.
