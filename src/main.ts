@@ -57,6 +57,12 @@ function plural(n: number, one: string, many = `${one}s`): string {
   return `${String(n)} ${n === 1 ? one : many}`
 }
 
+/** Sets the status line and its state, which the page shows by the shape of the bar beside it. */
+function say(state: 'busy' | 'done' | 'error', text: string): void {
+  status.dataset.state = state
+  status.textContent = text
+}
+
 function setBusy(on: boolean): void {
   busy = on
   // aria-disabled rather than disabled: a disabled control loses keyboard focus, which would leave a
@@ -70,7 +76,7 @@ async function run(data: Uint8Array, fileName: string): Promise<void> {
     return
   }
   setBusy(true)
-  status.textContent = `Opening ${fileName}.`
+  say('busy', `Opening ${fileName}.`)
   try {
     let lastAnnounced = -1
     current = await analyse(data, fileName, (done, total) => {
@@ -78,7 +84,7 @@ async function run(data: Uint8Array, fileName: string): Promise<void> {
       const step = Math.max(1, Math.ceil(total / 10))
       if (done < total && (done % step === 0 || done === 0) && done !== lastAnnounced) {
         lastAnnounced = done
-        status.textContent = `Checking slide ${String(done + 1)} of ${String(total)}.`
+        say('busy', `Checking slide ${String(done + 1)} of ${String(total)}.`)
       }
     })
     show()
@@ -86,7 +92,7 @@ async function run(data: Uint8Array, fileName: string): Promise<void> {
   } catch (error) {
     current = null
     results.hidden = true
-    status.textContent = describeError(error)
+    say('error', describeError(error))
   } finally {
     setBusy(false)
     if (notOpened.length > 0) {
@@ -109,7 +115,7 @@ function show(): void {
   shownFixes = authorFixes(checked, barriers)
   preview.textContent = companionText(companion, current.fileName, shownFixes)
   results.hidden = false
-  status.textContent = `Done. ${plural(findingCount, 'finding')} on ${String(slidesWithFindings)} of ${plural(checked.length, 'slide')}, and ${plural(barriers.length, 'deck-level barrier')}.`
+  say('done', `Done. ${plural(findingCount, 'finding')} on ${String(slidesWithFindings)} of ${plural(checked.length, 'slide')}, and ${plural(barriers.length, 'deck-level barrier')}.`)
 }
 
 function authorFixes(checked: readonly CheckedSlide[], barriers: readonly { name: string; detail: string }[]): AuthorFixes {
@@ -172,7 +178,14 @@ function renderFinding(finding: Finding, index: number): HTMLLIElement {
   return h(
     'li',
     { class: 'finding', value: String(index + 1) },
-    h('p', { class: 'finding-title' }, h('span', { class: 'num' }, h('span', { class: 'visually-hidden' }, 'Finding '), String(index + 1)), h('strong', {}, CHECK_NAMES[finding.check]), finding.estimate && h('span', { class: 'tag' }, 'Estimate')),
+    h(
+      'p',
+      { class: 'finding-title' },
+      // The value repeats the Measured line below, so it is shown, not read out twice.
+      h('span', { class: 'tag-pair' }, h('span', { class: 'num' }, h('span', { class: 'visually-hidden' }, 'Finding '), String(index + 1)), h('span', { class: 'mark', 'aria-hidden': 'true' }, finding.mark)),
+      h('strong', {}, CHECK_NAMES[finding.check]),
+      finding.estimate && h('span', { class: 'tag' }, 'Estimate'),
+    ),
     finding.text !== null && h('p', { class: 'quote' }, `"${finding.text}"`),
     h('p', { class: 'measured' }, h('span', { class: 'label' }, 'Measured: '), finding.measured),
     finding.colours !== undefined && h('p', { class: 'swatches' }, swatch('Text', hex(finding.colours.text)), swatch('Background', hex(finding.colours.background))),
@@ -254,7 +267,7 @@ async function readFile(file: File): Promise<void> {
   // Checked before the file is read, so an oversized file never fills the tab's memory.
   const refusal = tooLarge(file.size)
   if (refusal !== null) {
-    status.textContent = refusal
+    say('error', refusal)
     return
   }
   await run(new Uint8Array(await file.arrayBuffer()), file.name)
@@ -283,7 +296,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-sample]
         if (!response.ok) throw new Error(`the sample could not be loaded (HTTP ${String(response.status)})`)
         await run(new Uint8Array(await response.arrayBuffer()), name)
       } catch (error) {
-        status.textContent = describeError(error)
+        say('error', describeError(error))
       }
     })()
   })
@@ -296,7 +309,7 @@ onlyProblems.addEventListener('change', () => {
   applyFilter()
   const slides = slidesEl.querySelectorAll<HTMLElement>('section.slide')
   const shown = [...slides].filter((section) => !section.hidden).length
-  status.textContent = onlyProblems.checked ? `Showing the ${plural(shown, 'slide')} with findings, of ${String(slides.length)}.` : `Showing all ${plural(slides.length, 'slide')}.`
+  say('done', onlyProblems.checked ? `Showing the ${plural(shown, 'slide')} with findings, of ${String(slides.length)}.` : `Showing all ${plural(slides.length, 'slide')}.`)
 })
 
 document.addEventListener('dragover', (event) => {
