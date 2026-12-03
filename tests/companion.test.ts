@@ -149,8 +149,8 @@ describe('companion documents for the sample decks', () => {
   it('carries alt text into the HTML version and leaves decoration out', () => {
     const html = companionHtml(accessible, 'water-cycle-accessible.pdf')
     expect(html).toContain('<html lang="en-US">')
-    expect(html).toContain('<h2 dir="auto">Slide 3: Where the water goes</h2>')
-    expect(html).toContain('<p dir="auto"><strong>Picture:</strong> Bar chart: oceans hold 97 percent of Earth&#39;s water, ice and snow 2 percent, everything else 1 percent.</p>')
+    expect(html).toContain('<h2>Slide 3: <span dir="auto">Where the water goes</span></h2>')
+    expect(html).toContain('<p><strong>Picture:</strong> <span dir="auto">Bar chart: oceans hold 97 percent of Earth&#39;s water, ice and snow 2 percent, everything else 1 percent.</span></p>')
     expect(html).toContain('<ul>\n<li dir="auto">Evaporation: the sun warms water into vapour</li>')
     expect(html.match(/<strong>Picture:/g)).toHaveLength(1)
     expect(html).not.toContain('Reading order fixed')
@@ -160,10 +160,22 @@ describe('companion documents for the sample decks', () => {
     const mixed: Companion = { title: 'دورة الماء', language: 'ar', slides: [{ number: 1, title: 'دورة الماء', blocks: [{ kind: 'line', text: 'التبخر', bullet: true }, { kind: 'line', text: 'Evaporation (English)', bullet: false }], reordered: false }] }
     const html = companionHtml(mixed, 'deck.pdf')
     expect(html).toContain('<h1 dir="auto">دورة الماء (text version)</h1>')
-    expect(html).toContain('<h2 dir="auto">Slide 1: دورة الماء</h2>')
+    // The English label before the slide title would set the direction of the whole heading, so the
+    // title from the PDF takes its own direction in an element of its own.
+    expect(html).toContain('<h2>Slide 1: <span dir="auto">دورة الماء</span></h2>')
     expect(html).toContain('<li dir="auto">التبخر</li>')
     expect(html).toContain('<p dir="auto">Evaporation (English)</p>')
     expect(companionText(mixed, 'deck.pdf')).toContain('Slide 1: دورة الماء\n\n- التبخر\nEvaporation (English)\n')
+  })
+
+  it('gives a picture description and a quoted line their own direction, apart from the English label before them', () => {
+    // dir="auto" takes the first strong character, which would be the P of the label, so an Arabic
+    // description ending in punctuation would be laid out left to right.
+    const rtl: Companion = { title: 'T', language: 'ar', slides: [{ number: 1, title: null, blocks: [{ kind: 'image', alt: 'رسم بياني للماء.' }], reordered: false }] }
+    const finding: Finding = { check: 'small-text', box: null, text: 'التبخر.', measured: '12 pt', detail: 'Small.', fix: 'Larger.', estimate: false }
+    const html = companionHtml(rtl, 'deck.pdf', { deck: [], slides: [{ number: 1, findings: [finding] }] })
+    expect(html).toContain('<p><strong>Picture:</strong> <span dir="auto">رسم بياني للماء.</span></p>')
+    expect(html).toContain('<p><strong>Text too small</strong>: <span dir="auto">&quot;التبخر.&quot;</span></p>')
   })
 
   it('escapes text from the PDF in the HTML version', () => {
@@ -186,7 +198,7 @@ describe('the author section of the text version', () => {
     expect(html).toContain('<h3>Slide 2</h3>')
     expect(html).not.toContain('<h3>Slide 1</h3>')
     // Contrast is an estimate on the page, and stays labelled as one in the download.
-    expect(html).toContain('<strong>Low contrast</strong> (estimate): &quot;Pale &lt;words&gt;&quot;')
+    expect(html).toContain('<strong>Low contrast</strong> (estimate): <span dir="auto">&quot;Pale &lt;words&gt;&quot;</span>')
     expect(html).toContain('<p><strong>How to fix it:</strong> Make the text darker or the background lighter until the ratio is at least 4.5:1.</p>')
   })
 
