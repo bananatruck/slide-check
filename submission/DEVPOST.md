@@ -13,6 +13,17 @@ Try it out:
 
 Built with: typescript, pdf.js, vite, vitest, eslint, playwright, axe-core, github-actions, github-pages, service-worker
 
+## The story
+
+Say Dana teaches earth science, and tonight she posts this week's slides as a PDF that looks fine on her screen.
+For a student with low vision, or one who uses a screen reader, the same file can be pale text, tiny print and silence.
+An accessibility checklist tells Dana the rules, but not which slide breaks them or by how much.
+Slide Check measures every slide and shows each barrier with the number it found and how to fix it.
+On the made-up sample deck it reports 8 findings, among them a grey title at 2.07:1 where 3:1 is needed and a title a screen reader reaches 5th of 5.
+For the student, it builds a text version with the reading order repaired, and the file never leaves the browser tab.
+Contrast is an estimate, it has not yet been tried on real lecture decks or with a real screen reader, and Dana still fixes the slides herself.
+But next week, before she posts, she already knows what every student will get.
+
 ## Try it in one minute
 
 Open https://bananatruck.github.io/slide-check/ and press "Sample deck with problems".
