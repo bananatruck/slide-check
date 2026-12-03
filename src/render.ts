@@ -113,20 +113,46 @@ export function placeBadge(placed: readonly Placed[], x: number, y: number, w: n
   return { x: startX, y: startY }
 }
 
+/** Height of a numbered badge in thumbnail pixels; its width grows with the number. */
+export const BADGE_HEIGHT = 34
+const BADGE_FONT = 'bold 26px system-ui, sans-serif'
+
+/**
+ * The canvas for a thumbnail: the picture's size, widened or heightened with blank space when the
+ * picture is smaller than a badge, so every badge and its number fit whole. The picture itself keeps
+ * its scale, so the boxes still land on their text.
+ */
+export function thumbnailCanvasSize(picture: { width: number; height: number }, badgeWidths: readonly number[]): { width: number; height: number } {
+  if (badgeWidths.length === 0) return { width: picture.width, height: picture.height }
+  return { width: Math.max(picture.width, ...badgeWidths), height: Math.max(picture.height, BADGE_HEIGHT) }
+}
+
 /** The thumbnail as a PNG data URL, with a numbered box for every finding that has a place. */
 export function thumbnail(rendered: Rendered, findings: readonly Finding[]): string {
   const { canvas: source } = rendered
   const size = scaledSize(source.width, source.height, THUMB_WIDTH, THUMB_MAX_HEIGHT)
   const canvas = document.createElement('canvas')
-  canvas.width = size.width
-  canvas.height = size.height
+  const measure = canvas.getContext('2d')
+  if (measure === null) return ''
+  const badgeWidth = (index: number): number => {
+    measure.font = BADGE_FONT
+    return Math.max(BADGE_HEIGHT, measure.measureText(String(index + 1)).width + 14)
+  }
+  const badgeWidths = findings.flatMap((f, index) => (f.box === null ? [] : [badgeWidth(index)]))
+  const room = thumbnailCanvasSize(size, badgeWidths)
+  // Setting the size clears the canvas and its drawing state.
+  canvas.width = room.width
+  canvas.height = room.height
   const ctx = canvas.getContext('2d')
   if (ctx === null) return ''
-  ctx.drawImage(source, 0, 0, canvas.width, canvas.height)
+  if (room.width > size.width || room.height > size.height) {
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+  }
+  ctx.drawImage(source, 0, 0, size.width, size.height)
   const kx = rendered.scaleX * size.scaleX
   const ky = rendered.scaleY * size.scaleY
   const placed: { x: number; y: number; w: number; h: number }[] = []
-  const BADGE_H = 34
   findings.forEach((finding, index) => {
     if (finding.box === null) return
     const x = finding.box.x0 * kx - 4
@@ -141,18 +167,17 @@ export function thumbnail(rendered: Rendered, findings: readonly Finding[]): str
     ctx.strokeStyle = '#ffd60a'
     ctx.strokeRect(x, y, w, h)
     const label = String(index + 1)
-    ctx.font = 'bold 26px system-ui, sans-serif'
-    const badge = Math.max(BADGE_H, ctx.measureText(label).width + 14)
-    const { x: bx, y: by } = placeBadge(placed, x - 3, y - BADGE_H < 0 ? Math.max(0, y + 3) : y - BADGE_H, badge, BADGE_H, canvas.width, canvas.height)
-    placed.push({ x: bx, y: by, w: badge, h: BADGE_H })
+    const badge = badgeWidth(index)
+    const { x: bx, y: by } = placeBadge(placed, x - 3, y - BADGE_HEIGHT < 0 ? Math.max(0, y + 3) : y - BADGE_HEIGHT, badge, BADGE_HEIGHT, canvas.width, canvas.height)
+    placed.push({ x: bx, y: by, w: badge, h: BADGE_HEIGHT })
     ctx.fillStyle = '#000000'
-    ctx.fillRect(bx, by, badge, BADGE_H)
+    ctx.fillRect(bx, by, badge, BADGE_HEIGHT)
     ctx.fillStyle = '#ffd60a'
-    ctx.fillRect(bx + 3, by + 3, badge - 6, BADGE_H - 6)
+    ctx.fillRect(bx + 3, by + 3, badge - 6, BADGE_HEIGHT - 6)
     ctx.fillStyle = '#000000'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText(label, bx + badge / 2, by + BADGE_H / 2 + 1)
+    ctx.fillText(label, bx + badge / 2, by + BADGE_HEIGHT / 2 + 1)
   })
   return canvas.toDataURL('image/png')
 }

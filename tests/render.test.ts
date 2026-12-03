@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { placeBadge, scaledSize } from '../src/render.ts'
+import { BADGE_HEIGHT, placeBadge, scaledSize, thumbnailCanvasSize } from '../src/render.ts'
 
 describe('canvas sizes for the slide picture', () => {
   it('scales to the target width and keeps the shape', () => {
@@ -52,5 +52,21 @@ describe('numbered badge placement', () => {
   it('uses the next row when the whole row is taken', () => {
     const row = Array.from({ length: 21 }, (_, i) => ({ x: i * 38, y: 0, w: 34, h: 34 }))
     expect(placeBadge(row, 0, 0, 34, 34, W, H)).toEqual({ x: 0, y: 38 })
+  })
+})
+
+describe('room for the numbered badges', () => {
+  it('widens a picture narrower than a badge with blank space, and keeps the picture at its scale', () => {
+    // A 20 by 2000 source becomes a 16 by 1600 picture; a badge is at least 34 pixels wide.
+    const size = scaledSize(20, 2000, 800, 1600)
+    expect(thumbnailCanvasSize(size, [34])).toEqual({ width: 34, height: 1600 })
+    expect(thumbnailCanvasSize(size, [34, 48])).toEqual({ width: 48, height: 1600 })
+    expect(size.scaleX).toBe(0.8)
+  })
+
+  it('heightens a picture shorter than a badge, and leaves a picture with no badges as it is', () => {
+    const thin = scaledSize(2000, 1, 800, 1600)
+    expect(thumbnailCanvasSize(thin, [34])).toEqual({ width: 800, height: BADGE_HEIGHT })
+    expect(thumbnailCanvasSize(thin, [])).toEqual({ width: 800, height: 1 })
   })
 })
