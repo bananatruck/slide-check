@@ -4,7 +4,7 @@
 import { CHECK_NAMES, isAboveInColumn, type Finding } from './checks.ts'
 import type { Rect } from './contrast.ts'
 import type { DeckBarrier } from './deck.ts'
-import type { DeckFacts, SlideFacts, TextLine } from './extract.ts'
+import type { DeckFacts, SlideFacts, SlideImage, TextLine } from './extract.ts'
 
 export type Block =
   | { readonly kind: 'line'; readonly text: string; readonly bullet: boolean }
@@ -84,13 +84,18 @@ export function companionSlide(facts: SlideFacts): CompanionSlide {
   // Each block keeps the first line it came from, for placing pictures.
   const rest: TextLine[] = []
   const blocks: Block[] = []
+  const pictures = facts.images.filter((i) => i.status !== 'decorative')
+  // A picture goes before the first remaining line that starts below the picture's top in its column.
+  const placesBefore = (image: SlideImage, l: TextLine): boolean => l.box.y0 >= image.box.y0 && overlapsColumn(l.box, image.box)
+  // A word split across two lines is not joined when a picture would go between them.
+  const pictureBefore = (l: TextLine): boolean => pictures.some((image) => placesBefore(image, l) && !rest.some((r) => placesBefore(image, r)))
   for (const l of ordered) {
     if (l === titleLine) continue
     const bullet = BULLET.test(l.text)
     const text = l.text.replace(BULLET, '')
     const previous = blocks[blocks.length - 1]
     const previousLine = rest[rest.length - 1]
-    if (!bullet && previous?.kind === 'line' && previousLine !== undefined && SPLIT_END.test(previous.text) && SPLIT_START.test(text) && overlapsColumn(previousLine.box, l.box)) {
+    if (!bullet && previous?.kind === 'line' && previousLine !== undefined && SPLIT_END.test(previous.text) && SPLIT_START.test(text) && overlapsColumn(previousLine.box, l.box) && !pictureBefore(l)) {
       blocks[blocks.length - 1] = { ...previous, text: previous.text.slice(0, -1) + text }
       continue
     }
@@ -98,10 +103,8 @@ export function companionSlide(facts: SlideFacts): CompanionSlide {
     blocks.push({ kind: 'line', text, bullet })
   }
 
-  // Pictures go before the first remaining line that starts below the picture's top in its column.
-  const pictures = facts.images.filter((i) => i.status !== 'decorative')
   const inserts = pictures.map((image) => {
-    const at = rest.findIndex((l) => l.box.y0 >= image.box.y0 && overlapsColumn(l.box, image.box))
+    const at = rest.findIndex((l) => placesBefore(image, l))
     return { at: at === -1 ? rest.length : at, block: { kind: 'image', alt: image.alt } as const }
   })
   const merged: Block[] = []

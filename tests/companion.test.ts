@@ -99,6 +99,27 @@ describe('companion slide', () => {
   })
 })
 
+describe('joining split words around pictures', () => {
+  const box = (y: number): Rect => ({ x0: 60, y0: y, x1: 600, y1: y + 30 })
+  const lines = [line(0, 'Title', { x0: 60, y0: 20, x1: 300, y1: 60 }, { size: 40 }), line(1, 'Water returns to the sea by evapo-', box(100)), line(2, 'ration and run-off.', box(160))]
+  const picture = (status: 'undescribed' | 'decorative') => ({ box: { x0: 60, y0: 135, x1: 600, y1: 155 }, status, alt: null, emptyAlt: false, inTag: true })
+  const base: SlideFacts = { pageNumber: 1, width: 960, height: 540, tagged: true, lines, images: [] }
+
+  it('does not join a word across a picture that starts between its two lines', () => {
+    const slide = companionSlide({ ...base, images: [picture('undescribed')] })
+    expect(slide.blocks).toEqual([
+      { kind: 'line', text: 'Water returns to the sea by evapo-', bullet: false },
+      { kind: 'image', alt: null },
+      { kind: 'line', text: 'ration and run-off.', bullet: false },
+    ])
+  })
+
+  it('still joins the word across a decorative picture, which the text version leaves out', () => {
+    const slide = companionSlide({ ...base, images: [picture('decorative')] })
+    expect(slide.blocks).toEqual([{ kind: 'line', text: 'Water returns to the sea by evaporation and run-off.', bullet: false }])
+  })
+})
+
 describe('companion documents for the sample decks', () => {
   let problems: Companion
   let accessible: Companion
