@@ -1,13 +1,14 @@
 // The page must meet the contrast rules it checks slides against, and more: its text meets WCAG AAA.
-// These pairs are every text and control colour in src/style.css against the surfaces it is drawn on,
-// in both colour schemes, and the fixed colours of the tags drawn on the slide pictures (src/render.ts).
+// These pairs are every text and control colour in src/theme.css (the tokens both pages use) against the
+// surfaces it is drawn on, in both colour schemes, and the fixed colours of the tags drawn on the slide
+// pictures (src/render.ts).
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { contrastRatio, type Rgb } from '../src/contrast.ts'
 
-const css = readFileSync(join(import.meta.dirname, '..', 'src', 'style.css'), 'utf8')
+const css = readFileSync(join(import.meta.dirname, '..', 'src', 'theme.css'), 'utf8')
 
 function variables(block: string): Map<string, string> {
   return new Map([...block.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})\s*;/gi)].map((m) => [m[1] as string, (m[2] as string).toLowerCase()]))
@@ -31,16 +32,20 @@ function ratio(theme: Map<string, string>, a: string, b: string): number {
 
 // [foreground, background]: text drawn on a surface needs 7:1 (WCAG AAA for body text).
 const TEXT_PAIRS = [
-  ['text', 'bg'], ['muted', 'bg'], ['text', 'wash'], ['muted', 'wash'], ['accent', 'bg'],
-  ['accent-text', 'accent'], ['bg', 'text'], ['#ffffff', '#a0156a'], ['#a0156a', '#ffffff'],
+  ['text', 'bg'], ['muted', 'bg'], ['text', 'surface'], ['muted', 'surface'], ['text', 'wash'], ['muted', 'wash'],
+  ['accent-ink', 'bg'], ['accent-ink', 'surface'], ['accent-ink', 'wash'], ['bg', 'accent-ink'],
+  ['on-accent', 'accent'], ['bg', 'text'], ['#ffffff', '#8a1159'], ['#8a1159', '#ffffff'],
 ] as const
 // Control borders, the status bars and the focus outline need 3:1 against what they sit on.
-const UI_PAIRS = [['line', 'bg'], ['line', 'wash'], ['accent', 'bg'], ['accent', 'wash'], ['text', 'bg'], ['text', 'wash']] as const
+const UI_PAIRS = [
+  ['line', 'bg'], ['line', 'surface'], ['line', 'wash'], ['accent-ink', 'bg'], ['accent-ink', 'surface'], ['accent-ink', 'wash'],
+  ['text', 'bg'], ['text', 'surface'], ['text', 'wash'],
+] as const
 
 describe('the page meets the contrast rules it checks', () => {
   it('reads both colour schemes from the style sheet', () => {
     expect(light.size).toBeGreaterThanOrEqual(7)
-    expect(dark.get('bg')).toBe('#121212')
+    expect(dark.get('bg')).toBe('#0e0d0c')
   })
 
   for (const [name, theme] of [['light', light], ['dark', dark]] as const) {

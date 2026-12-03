@@ -231,7 +231,8 @@ rmSync(OUT, { recursive: true, force: true })
 mkdirSync(FRAMES, { recursive: true })
 mkdirSync(SHOTS, { recursive: true })
 const server = await serveDist()
-const url = `${server.origin}/slide-check/`
+// The landing page is the site's root; the app being recorded is at app/.
+const url = `${server.origin}/slide-check/app/`
 const browser = await chromium.launch(process.env.CHROMIUM_PATH === undefined ? {} : { executablePath: process.env.CHROMIUM_PATH })
 try {
   await screenshots(browser, url)

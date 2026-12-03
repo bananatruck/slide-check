@@ -1,29 +1,14 @@
 // The page: choosing a deck, showing the results, and the downloads.
 
+import './theme.css'
 import './style.css'
 import { analyse, checkDeck, type AnalysedDeck, type CheckedSlide } from './analyse.ts'
-import { CHECK_NAMES, CHECK_ORDER, DEFAULT_SETTINGS, type CheckId, type Finding, type Settings } from './checks.ts'
+import { CHECK_NAMES, CHECK_ORDER, DEFAULT_SETTINGS, type CheckId, type Settings } from './checks.ts'
 import { buildCompanion, companionHtml, companionText, type AuthorFixes } from './companion.ts'
-import { hex } from './contrast.ts'
 import { deckBarriers } from './deck.ts'
 import { describeError, tooLarge } from './errors.ts'
-
-type Child = Node | string | null | false
-type Attrs = Record<string, string | boolean | undefined>
-
-function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag)
-  for (const [name, value] of Object.entries(attrs)) {
-    if (value === undefined || value === false) continue
-    if (name === 'class') el.className = String(value)
-    else el.setAttribute(name, value === true ? '' : value)
-  }
-  for (const child of children) {
-    if (child === null || child === false) continue
-    el.append(child)
-  }
-  return el
-}
+import { BADGE_FONT } from './render.ts'
+import { h, plural, renderFinding } from './view.ts'
 
 function byId<T extends HTMLElement>(id: string, type: new () => T): T {
   const el = document.getElementById(id)
@@ -40,8 +25,11 @@ const deckSummary = byId('deck-summary', HTMLDivElement)
 const slidesEl = byId('slides', HTMLDivElement)
 const onlyProblems = byId('only-problems', HTMLInputElement)
 const preview = byId('text-preview', HTMLPreElement)
+const sampleNote = byId('sample-note', HTMLParagraphElement)
 
 let current: AnalysedDeck | null = null
+/** Whether the deck on screen is one of the made-up samples, which the results then say. */
+let currentIsSample = false
 let busy = false
 /** The findings on screen, carried into the text version so its advice matches what is shown. */
 let shownFixes: AuthorFixes | null = null
@@ -51,10 +39,6 @@ let notOpened: string[] = []
 function settings(): Settings {
   const value = Number(minSize.value)
   return { minSize: Number.isFinite(value) && value >= 1 ? value : DEFAULT_SETTINGS.minSize }
-}
-
-function plural(n: number, one: string, many = `${one}s`): string {
-  return `${String(n)} ${n === 1 ? one : many}`
 }
 
 /** Sets the status line and its state, which the page shows by the shape of the bar beside it. */
@@ -70,7 +54,7 @@ function setBusy(on: boolean): void {
   for (const control of document.querySelectorAll<HTMLButtonElement | HTMLInputElement>('[data-sample], #file-input')) control.setAttribute('aria-disabled', String(on))
 }
 
-async function run(data: Uint8Array, fileName: string): Promise<void> {
+async function run(data: Uint8Array, fileName: string, sample = false): Promise<void> {
   if (busy) {
     notOpened.push(fileName)
     return
@@ -87,6 +71,9 @@ async function run(data: Uint8Array, fileName: string): Promise<void> {
         say('busy', `Checking slide ${String(done + 1)} of ${String(total)}.`)
       }
     })
+    currentIsSample = sample
+    // The tags drawn on the slide pictures use the page's monospaced face; it is loaded before they are drawn.
+    await document.fonts.load(BADGE_FONT).catch(() => undefined)
     show()
     resultsHeading.focus()
   } catch (error) {
@@ -109,6 +96,7 @@ function show(): void {
   const findingCount = checked.reduce((sum, s) => sum + s.report.findings.length, 0)
   const slidesWithFindings = checked.filter((s) => s.report.findings.length > 0).length
   resultsHeading.textContent = `Results for ${current.fileName}`
+  sampleNote.hidden = !currentIsSample
   renderSummary(checked, barriers)
   renderSlides(checked)
   const companion = buildCompanion(current.deck, current.slides.map((s) => s.facts), current.fileName)
@@ -168,30 +156,6 @@ function renderSummary(checked: readonly CheckedSlide[], barriers: readonly { na
       ? h('p', {}, 'No deck-level barriers: the file declares a title, a language and tags.')
       : h('ul', { class: 'barriers' }, ...barriers.map((b) => h('li', {}, h('strong', {}, `${b.name}: `), b.detail)))
   deckSummary.replaceChildren(h('h3', {}, 'The deck as a whole'), facts, deckList, table)
-}
-
-function swatch(label: string, colour: string): HTMLElement {
-  return h('span', { class: 'swatch-pair' }, h('span', { class: 'swatch', style: `background:${colour}`, 'aria-hidden': 'true' }), `${label} ${colour}`)
-}
-
-function renderFinding(finding: Finding, index: number): HTMLLIElement {
-  return h(
-    'li',
-    { class: 'finding', value: String(index + 1) },
-    h(
-      'p',
-      { class: 'finding-title' },
-      // The value repeats the Measured line below, so it is shown, not read out twice.
-      h('span', { class: 'tag-pair' }, h('span', { class: 'num' }, h('span', { class: 'visually-hidden' }, 'Finding '), String(index + 1)), h('span', { class: 'mark', 'aria-hidden': 'true' }, finding.mark)),
-      h('strong', {}, CHECK_NAMES[finding.check]),
-      finding.estimate && h('span', { class: 'tag' }, 'Estimate'),
-    ),
-    finding.text !== null && h('p', { class: 'quote' }, `"${finding.text}"`),
-    h('p', { class: 'measured' }, h('span', { class: 'label' }, 'Measured: '), finding.measured),
-    finding.colours !== undefined && h('p', { class: 'swatches' }, swatch('Text', hex(finding.colours.text)), swatch('Background', hex(finding.colours.background))),
-    h('p', { class: 'detail' }, finding.detail),
-    h('p', { class: 'fix' }, h('span', { class: 'label' }, 'How to fix it: '), finding.fix),
-  )
 }
 
 function renderSlides(checked: readonly CheckedSlide[]): void {
@@ -294,7 +258,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-sample]
       try {
         const response = await fetch(`${import.meta.env.BASE_URL}samples/${name}`)
         if (!response.ok) throw new Error(`the sample could not be loaded (HTTP ${String(response.status)})`)
-        await run(new Uint8Array(await response.arrayBuffer()), name)
+        await run(new Uint8Array(await response.arrayBuffer()), name, true)
       } catch (error) {
         say('error', describeError(error))
       }

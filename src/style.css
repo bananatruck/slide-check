@@ -1,83 +1,25 @@
 /*
-  One family, drawn for readers with low vision; one accent, the proof mark, which always comes with
-  a second cue (a box, a tag with words, a bar with a mark). Body text is at least 7:1 (WCAG AAA).
+  The app: choosing a deck, the status line, and the results. Tokens and type come from theme.css.
+  Each barrier is marked on the slide with a box and a tag that carries its number and its value in words,
+  and the same tag heads the finding that explains it.
 */
-
-@font-face {
-  font-family: 'Atkinson Hyperlegible';
-  font-style: normal;
-  font-weight: 400;
-  /* Optional: the page never reflows when the font arrives; it is preloaded and saved for offline use. */
-  font-display: optional;
-  src: url('@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'Atkinson Hyperlegible';
-  font-style: normal;
-  font-weight: 700;
-  font-display: optional;
-  src: url('@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-700-normal.woff2') format('woff2');
-}
-
-:root {
-  --text: #1f1a2e;
-  --muted: #4a4458;
-  --bg: #ffffff;
-  --wash: #fbf0f6;
-  --line: #6e6780;
-  --accent: #a0156a;
-  --accent-text: #ffffff;
-  color-scheme: light dark;
-  font-family: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  font-size: 125%;
-  line-height: 1.6;
-  color: var(--text);
-  background: var(--bg);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #f2f2f2;
-    --muted: #cfcbd6;
-    --bg: #121212;
-    --wash: #2a1622;
-    --line: #a8a2b4;
-    --accent: #f7a8d8;
-    --accent-text: #121212;
-  }
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-}
-
-.wrap {
-  max-width: 68rem;
-  margin: 0 auto;
-  padding: 0 1.25rem;
-}
 
 h1,
 h2,
 h3 {
-  line-height: 1.2;
-  font-weight: 700;
+  font-family: var(--display);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
 }
 
 h2 {
-  font-size: 1.75rem;
+  font-size: 2rem;
   margin: 0 0 1rem;
 }
 
 h3 {
-  font-size: 1.35rem;
+  font-size: 1.4rem;
 }
 
 p,
@@ -85,66 +27,36 @@ li {
   max-width: 40rem;
 }
 
-a {
-  color: var(--text);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.2em;
-}
-
-:focus-visible {
-  outline: 4px solid var(--text);
-  outline-offset: 3px;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-.skip-link {
-  position: absolute;
-  left: 0.5rem;
-  top: -5rem;
-  padding: 0.75rem 1.25rem;
-  background: var(--text);
-  color: var(--bg);
-  font-weight: 700;
-  z-index: 10;
-}
-
-.skip-link:focus {
-  top: 0.5rem;
-}
-
 /* Header */
 
-.site-header {
-  padding: 2.25rem 0 0.5rem;
+.app-topbar .pill {
+  border: 1px solid var(--hair);
+  background: var(--surface);
+  color: var(--muted);
 }
 
-.site-header h1 {
-  margin: 0 0 0.75rem;
-  font-size: 3rem;
-  line-height: 1.05;
+.site-header {
+  padding: 3rem 0 0.5rem;
 }
 
 .lede {
-  font-size: 1.4rem;
-  line-height: 1.45;
-  max-width: 34rem;
+  font-family: var(--display);
+  font-weight: 500;
+  font-size: clamp(1.9rem, 4vw, 2.75rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  max-width: 22em;
   margin: 0 0 1rem;
 }
 
 .privacy {
   margin: 0;
   color: var(--muted);
+}
+
+.privacy + .privacy {
+  margin-top: 0.75rem;
 }
 
 .privacy strong {
@@ -154,7 +66,15 @@ a {
 /* Choosing a deck */
 
 .choose {
-  margin: 1.75rem 0 2.5rem;
+  margin: 2rem 0 3rem;
+  padding: 1.75rem;
+  border: 1px solid var(--hair);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.choose h2 {
+  font-size: 1.6rem;
 }
 
 .picker label,
@@ -169,37 +89,39 @@ input[type='file'] {
   width: 100%;
   max-width: 40rem;
   padding: 0.5rem;
-  border: 2px solid var(--line);
-  border-radius: 4px;
+  border: 2px dashed var(--line);
+  border-radius: 16px;
   background: var(--bg);
   color: var(--text);
 }
 
-/* The browser's own "Choose file" button, made the size of the page's main action. */
+/* The browser's own "Choose file" button, made the size and shape of the page's main action. */
 input[type='file']::file-selector-button {
   font: inherit;
   font-weight: 700;
   min-height: 3rem;
   margin-right: 1rem;
-  padding: 0.5rem 1.25rem;
+  padding: 0.5rem 1.4rem;
   border: 2px solid var(--accent);
-  border-radius: 4px;
+  border-radius: 999px;
   background: var(--accent);
-  color: var(--accent-text);
+  color: var(--on-accent);
   cursor: pointer;
 }
 
 input[type='file']:hover::file-selector-button {
-  text-decoration: underline;
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--bg);
 }
 
 input[type='number'] {
   font: inherit;
   width: 6rem;
   min-height: 3rem;
-  padding: 0.35rem 0.6rem;
+  padding: 0.35rem 0.75rem;
   border: 2px solid var(--line);
-  border-radius: 4px;
+  border-radius: 8px;
   background: var(--bg);
   color: var(--text);
 }
@@ -224,17 +146,17 @@ button {
   font: inherit;
   font-weight: 700;
   min-height: 3rem;
-  padding: 0.5rem 1.25rem;
+  padding: 0.5rem 1.4rem;
   border: 2px solid var(--text);
-  border-radius: 4px;
-  background: var(--bg);
+  border-radius: 999px;
+  background: transparent;
   color: var(--text);
   cursor: pointer;
 }
 
 button:hover {
-  background: var(--wash);
-  text-decoration: underline;
+  background: var(--text);
+  color: var(--bg);
 }
 
 button[aria-disabled='true'] {
@@ -256,7 +178,7 @@ summary {
 
 .status {
   font-weight: 700;
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   min-height: 1.6em;
   margin: 1rem 0 0;
 }
@@ -264,6 +186,8 @@ summary {
 .status[data-state] {
   padding: 0.6rem 1rem;
   border-left: 6px solid var(--text);
+  border-radius: 0 8px 8px 0;
+  background: var(--bg);
 }
 
 .status[data-state='busy'] {
@@ -274,7 +198,7 @@ summary {
   display: flex;
   gap: 0.75rem;
   align-items: flex-start;
-  border-left-color: var(--accent);
+  border-left-color: var(--accent-ink);
   background: var(--wash);
 }
 
@@ -287,20 +211,31 @@ summary {
   width: 1.75rem;
   height: 1.75rem;
   border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--accent-ink);
+  color: var(--bg);
 }
 
 /* Results */
 
 #results {
-  border-top: 2px solid var(--text);
-  padding-top: 2rem;
+  padding-top: 1rem;
 }
 
 #results-heading {
-  font-size: 2rem;
+  font-size: clamp(1.8rem, 3.6vw, 2.5rem);
   overflow-wrap: anywhere;
+  margin-bottom: 0.5rem;
+}
+
+.sample-note {
+  margin: 0 0 1.5rem;
+}
+
+
+.sample-note .pill {
+  background: var(--wash);
+  color: var(--text);
+  border: 1px solid var(--accent-ink);
 }
 
 #deck-summary {
@@ -308,6 +243,10 @@ summary {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   column-gap: 3rem;
   align-items: start;
+  padding: 1.75rem;
+  border: 1px solid var(--hair);
+  border-radius: 16px;
+  background: var(--surface);
 }
 
 #deck-summary h3 {
@@ -371,11 +310,17 @@ summary {
 
 .counts td {
   text-align: right;
+  font-family: var(--mono);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .text-version {
-  margin: 2.5rem 0 0;
+  margin: 1.25rem 0 0;
+  padding: 1.75rem;
+  border: 1px solid var(--hair);
+  border-radius: 16px;
+  background: var(--surface);
 }
 
 .text-version h3 {
@@ -389,6 +334,7 @@ summary {
   overflow: auto;
   background: var(--bg);
   border: 2px solid var(--line);
+  border-radius: 8px;
   padding: 1rem;
   font: inherit;
   font-size: 1rem;
@@ -407,15 +353,17 @@ summary {
   width: 1.75rem;
   height: 1.75rem;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--accent-ink);
 }
 
 /* One slide: the picture with its marks, and the findings that explain them. */
 
 .slide {
-  border-top: 2px solid var(--text);
-  padding-top: 1rem;
-  margin-top: 2.5rem;
+  margin-top: 2rem;
+  padding: 1.5rem;
+  border: 1px solid var(--hair);
+  border-radius: 24px;
+  background: var(--surface);
 }
 
 .slide h3 {
@@ -424,8 +372,10 @@ summary {
 }
 
 .slide .count {
+  font-family: 'DM Sans', system-ui, sans-serif;
   font-weight: 400;
-  font-size: 1.2rem;
+  font-size: 1.1rem;
+  letter-spacing: 0;
   color: var(--muted);
 }
 
@@ -441,6 +391,7 @@ summary {
   width: 100%;
   height: auto;
   border: 1px solid var(--line);
+  border-radius: 8px;
   background: #ffffff;
 }
 
@@ -462,7 +413,7 @@ summary {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0 0.75rem;
+  gap: 0.25rem 0.75rem;
 }
 
 /* The same tag as on the slide picture: the number, then the measured value. */
@@ -473,22 +424,25 @@ summary {
 .num,
 .mark {
   display: inline-block;
-  font-weight: 700;
+  font-family: var(--mono);
+  font-weight: 600;
   line-height: 1.3;
   padding: 0.15rem 0.55rem;
-  border: 2px solid var(--accent);
+  border: 2px solid var(--accent-ink);
 }
 
 .num {
   min-width: 2.2rem;
   text-align: center;
   background: var(--bg);
-  color: var(--accent);
+  color: var(--accent-ink);
+  border-radius: 8px 0 0 8px;
 }
 
 .mark {
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--accent-ink);
+  color: var(--bg);
+  border-radius: 0 8px 8px 0;
   font-variant-numeric: tabular-nums;
 }
 
@@ -500,8 +454,9 @@ summary {
 .tag {
   font-size: 0.9rem;
   font-weight: 700;
-  padding: 0 0.5rem;
+  padding: 0 0.6rem;
   border: 2px dashed var(--text);
+  border-radius: 999px;
   color: var(--text);
 }
 
@@ -519,6 +474,14 @@ summary {
 
 .detail {
   color: var(--muted);
+}
+
+/* How to fix it: the line a teacher acts on, set apart by a rule and its label. */
+.fix {
+  padding: 0.6rem 0.9rem;
+  border-left: 4px solid var(--accent-ink);
+  border-radius: 0 8px 8px 0;
+  background: var(--bg);
 }
 
 .swatches {
@@ -539,6 +502,7 @@ summary {
   width: 1.5rem;
   height: 1.5rem;
   border: 2px solid var(--text);
+  border-radius: 4px;
 }
 
 /* A clear slide: a drawn tick and the words, no colour needed. */
@@ -569,9 +533,7 @@ summary {
 /* What is measured */
 
 .about {
-  margin: 3rem 0 0;
-  border-top: 2px solid var(--text);
-  padding-top: 2rem;
+  margin: 4rem 0 0;
 }
 
 .about ul {
@@ -593,8 +555,13 @@ summary {
 
 .site-footer {
   margin-top: 3rem;
-  padding: 1rem 0 2rem;
+  padding: 1.5rem 0 2.5rem;
+  border-top: 1px solid var(--hair);
   color: var(--muted);
+}
+
+.site-footer a {
+  color: var(--text);
 }
 
 @media (max-width: 52rem) {
@@ -612,17 +579,18 @@ summary {
     padding-top: 2rem;
   }
 
-  .site-header h1 {
-    font-size: 2.4rem;
+  .choose,
+  #deck-summary,
+  .text-version {
+    padding: 1.25rem;
   }
 
-  .lede {
-    font-size: 1.2rem;
+  .slide {
+    padding: 1rem;
+    border-radius: 16px;
   }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  * {
-    scroll-behavior: auto !important;
+  .app-topbar .pill {
+    display: none;
   }
 }

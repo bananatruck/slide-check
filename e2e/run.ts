@@ -62,7 +62,9 @@ async function axe(page: Page): Promise<string[]> {
 }
 
 const server = await serveDist()
-const url = `${server.origin}/slide-check/`
+// The landing page is the site's root; the app itself is at app/.
+const root = `${server.origin}/slide-check/`
+const url = `${root}app/`
 const browser = await chromium.launch(process.env.CHROMIUM_PATH === undefined ? {} : { executablePath: process.env.CHROMIUM_PATH })
 
 try {
@@ -78,6 +80,94 @@ try {
     if (message.type() === 'error') consoleErrors.push(message.text())
   })
   await page.goto(url)
+
+  await test('landing page: renders with no axe-core violations, and its hero runs the app on the sample deck', async () => {
+    const landing = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    const errors: string[] = []
+    landing.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+    landing.on('request', (request) => {
+      if (!/^(data|blob):/.test(request.url()) && new URL(request.url()).origin !== server.origin) errors.push(`request to ${request.url()}`)
+    })
+    await landing.goto(root)
+    await landing.locator('#demo-result[data-state="result"]').waitFor({ timeout: 60_000 })
+    const tag = (await landing.locator('#demo-result .finding .mark').textContent()) ?? ''
+    const fix = (await landing.locator('#demo-result .finding p.fix').textContent()) ?? ''
+    const status = (await landing.locator('#demo-status').textContent()) ?? ''
+    const sample = (await landing.locator('.window-file').textContent()) ?? ''
+    const alt = (await landing.locator('#demo-result img.thumb').getAttribute('alt')) ?? ''
+    const violations = await axe(landing)
+    await landing.close()
+    assert(tag === '2.07:1', `hero tag ${tag}`)
+    assert(fix.startsWith('How to fix it: This text measures 2.07:1'), fix)
+    assert(status === 'Done. 8 findings on 4 of 5 slides, and 3 deck-level barriers.', status)
+    assert(/sample/i.test(sample), `hero window is not labelled as a sample: ${sample}`)
+    assert(alt.startsWith('Slide 1 of the sample deck as rendered, with numbered boxes'), alt)
+    assert(violations.length === 0, violations.join(', '))
+    assert(errors.length === 0, errors.join(' / '))
+    return `${tag}; ${status}`
+  })
+
+  await test('landing page: the walkthrough pauses and plays again from its control', async () => {
+    const landing = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await landing.goto(root)
+    const toggle = landing.getByRole('button', { name: 'Pause the walkthrough' })
+    await toggle.waitFor({ timeout: 60_000 })
+    await toggle.click()
+    const before = await landing.locator('#demo-result').getAttribute('data-state')
+    // The replay holds a result for 8 s and runs on a 100 ms clock; paused, nothing may change for longer than that.
+    await landing.waitForTimeout(9_500)
+    const after = await landing.locator('#demo-result').getAttribute('data-state')
+    const label = (await landing.locator('#demo-toggle').textContent()) ?? ''
+    await landing.getByRole('button', { name: 'Play the walkthrough' }).click()
+    await landing.locator('#demo-result[data-state="idle"]').waitFor({ timeout: 15_000 })
+    await landing.close()
+    assert(before === 'result' && after === 'result', `paused walkthrough went from ${String(before)} to ${String(after)}`)
+    assert(label === 'Play the walkthrough', label)
+    return 'paused, then played on'
+  })
+
+  await test('landing page: under reduced motion the hero is a still with no walkthrough control', async () => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+    const landing = await context.newPage()
+    await landing.goto(root)
+    await landing.locator('#demo-result[data-state="result"]').waitFor({ timeout: 60_000 })
+    await landing.waitForTimeout(9_500)
+    const state = await landing.locator('#demo-result').getAttribute('data-state')
+    const toggleHidden = await landing.locator('#demo-toggle').isHidden()
+    await context.close()
+    assert(state === 'result', `the still changed to ${String(state)}`)
+    assert(toggleHidden, 'the pause control shows under reduced motion')
+    return 'still result, no control'
+  })
+
+  await test('landing page: "Open the app" leads to the app in one click, and the app links back', async () => {
+    const landing = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await landing.goto(root)
+    await landing.getByRole('banner').getByRole('link', { name: 'Open the app' }).click()
+    await landing.locator('#file-input').waitFor({ timeout: 10_000 })
+    const at = landing.url()
+    await landing.getByRole('link', { name: 'About Slide Check' }).click()
+    await landing.locator('#hero-h').waitFor({ timeout: 10_000 })
+    const back = landing.url()
+    await landing.close()
+    assert(at === url, at)
+    assert(back === root, back)
+    return at
+  })
+
+  await test('landing page: dark colour scheme and 390 pixels wide, with no axe-core violations and nothing scrolling sideways', async () => {
+    const landing = await browser.newPage({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
+    await landing.goto(root)
+    await landing.locator('#demo-result[data-state="result"]').waitFor({ timeout: 60_000 })
+    const width = await landing.evaluate(() => document.documentElement.scrollWidth)
+    const violations = await axe(landing)
+    await landing.close()
+    assert(width <= 390, `landing page is ${String(width)} pixels wide`)
+    assert(violations.length === 0, violations.join(', '))
+    return `${String(width)} px, no violations`
+  })
 
   await test('start page has no axe-core violations', async () => {
     const violations = await axe(page)

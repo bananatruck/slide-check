@@ -68,7 +68,11 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     // Network first for the page itself, so updates arrive; the saved copy when offline, or when the
     // network has not answered in a few seconds, as on a weak phone signal.
-    const saved = () => caches.match(SCOPE + 'index.html')
+    // Each page has its own saved copy (the landing page at the root, the app under app/); a path
+    // that is not saved falls back to the root page.
+    const path = url.pathname
+    const own = path.endsWith('/') ? path + 'index.html' : path.endsWith('.html') ? path : path + '/index.html'
+    const saved = () => caches.match(own).then((hit) => hit || caches.match(SCOPE + 'index.html'))
     const network = fetch(request)
     const offline = network.catch(() => saved().then((hit) => hit || Response.error()))
     const slow = new Promise((resolve) => setTimeout(resolve, NAVIGATION_TIMEOUT_MS)).then(saved).then((hit) => hit || offline)
@@ -117,8 +121,10 @@ export function offline(): Plugin {
         this.emitFile({ type: 'asset', fileName: path, source })
         hash.update(path).update(source)
       }
-      // The page's typeface is shipped under the SIL Open Font License, which travels with the font files.
-      this.emitFile({ type: 'asset', fileName: 'assets/LICENSE-atkinson-hyperlegible.txt', source: readFileSync(join(import.meta.dirname, '..', 'node_modules', '@fontsource', 'atkinson-hyperlegible', 'LICENSE')) })
+      // The page's typefaces are shipped under the SIL Open Font License, which travels with the font files.
+      for (const font of ['space-grotesk', 'dm-sans', 'jetbrains-mono']) {
+        this.emitFile({ type: 'asset', fileName: `assets/LICENSE-${font}.txt`, source: readFileSync(join(import.meta.dirname, '..', 'node_modules', '@fontsource', font, 'LICENSE')) })
+      }
       const precache = new Set<string>([base])
       for (const [fileName, output] of Object.entries(bundle).sort(([a], [b]) => a.localeCompare(b))) {
         hash.update(fileName).update(output.type === 'chunk' ? output.code : output.source)

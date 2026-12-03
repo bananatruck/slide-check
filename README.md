@@ -7,11 +7,13 @@ Every finding shows the slide, a numbered box where the problem is with the meas
 It also builds a plain text version of the deck, one heading per slide, that a screen reader handles well and that can be saved and read offline; it ends with a section for the deck's author that repeats each finding and how to fix it.
 
 The PDF never leaves the browser tab: there is no server, no upload, no account and no analytics.
-After the first visit the page and both sample decks work with no network at all.
+After the first visit the landing page, the app and both sample decks work with no network at all.
 A deck of your own whose fonts need a character map (CMap, used mostly by Chinese, Japanese and Korean fonts) that no earlier deck needed while online may not open offline; character maps are saved the first time they are used, not up front, to keep the first visit small.
 
-- Live site: https://bananatruck.github.io/slide-check/ (published by the Pages workflow in this repository)
+- Live site: https://bananatruck.github.io/slide-check/ (published by the Pages workflow in this repository). The site opens on a landing page whose hero runs the app on the sample deck with problems in your tab; the app itself is at https://bananatruck.github.io/slide-check/app/, one press of "Open the app" away.
 - Two made-up sample decks are built in, so it can be tried without a file of your own.
+
+![The landing page: the headline "Find the slides your audience cannot read, before you present", and below it the app in a window on a painted pink panel, showing slide 1 of the made-up sample deck with its 2.07:1 contrast finding](docs/landing.png)
 
 ![Slide 1 of the sample deck with problems: a box around a light grey title with a tag reading 2.07:1, and a box around a footer with a tag reading 12 pt, each repeated at the head of the finding that explains it](docs/slide-1-findings.png)
 
@@ -53,7 +55,7 @@ Needs Node 22.18 or later (the scripts are TypeScript files run directly by Node
 
 ```sh
 pnpm install
-pnpm dev          # development server at http://localhost:5173/slide-check/
+pnpm dev          # development server: landing page at http://localhost:5173/slide-check/, app at http://localhost:5173/slide-check/app/
 pnpm test         # unit and extraction tests (Vitest)
 pnpm lint         # ESLint with type information
 pnpm typecheck
@@ -63,7 +65,7 @@ pnpm size         # size of dist/: the scripts, and what the first visit saves f
 ```
 
 The browser test needs a Chromium: set `CHROMIUM_PATH` to one, or run `pnpm exec playwright-core install chromium` first.
-It checks the planted findings from real rendered pixels, keyboard-only use (including that focus stays put when a file cannot be read), that each finding's number is read out, axe-core in light and dark colour schemes, the 390 pixel layout, that every finding says how to fix it and the download carries the same advice, the text version download and its axe-core result, that a file dropped during a check is named rather than lost, that no request goes to another origin, and that the page works offline after the first load.
+It checks the landing page (its hero runs the app on the sample deck and shows the 2.07:1 finding with its fix, the walkthrough pauses, it is a still under reduced motion, "Open the app" reaches the app in one click, and axe-core in light and dark at 1440 and 390 pixels wide), then, in the app, the planted findings from real rendered pixels, keyboard-only use (including that focus stays put when a file cannot be read), that each finding's number is read out, axe-core in light and dark colour schemes, the 390 pixel layout, that every finding says how to fix it and the download carries the same advice, the text version download and its axe-core result, that a file dropped during a check is named rather than lost, that no request goes to another origin, and that the page works offline after the first load.
 
 `pnpm samples` rewrites the two sample decks in `public/samples/` from `scripts/lib/decks.ts`; a test fails if the committed files differ from what the generator writes.
 `scripts/make-chromium-fixture.ts` writes `tests/fixtures/chromium-slides.pdf`, a tagged PDF printed by Chromium from made-up HTML slides, so the extractor is also tested against a real PDF producer with embedded subset fonts.
@@ -79,20 +81,23 @@ It checks the planted findings from real rendered pixels, keyboard-only use (inc
 
 Standard PDF fonts are rendered from the fonts shipped with pdf.js rather than system fonts, so the pixels measured are the same on every machine.
 
-The page follows what it checks: native controls with labels, a skip link, visible focus, a polite status line for progress, focus moved to the results when they are ready, light and dark colour schemes with text at 7:1 or more (WCAG AAA, checked by a unit test), one accent colour that always comes with a second cue (a box, a tag with words, a bar with a mark), no motion, and a single-column layout at phone width.
-It is set in Atkinson Hyperlegible, a typeface drawn by the Braille Institute for readers with low vision, served from the site itself.
+The page follows what it checks: native controls with labels, a skip link, visible focus, a polite status line for progress, focus moved to the results when they are ready, light and dark colour schemes with text at 7:1 or more (WCAG AAA, checked by a unit test), one accent colour that always comes with a second cue (a box, a tag with words, a bar with a mark), no motion in the app, and a single-column layout at phone width.
+The landing page has one moving part, a replay of the check of the sample deck that ran when the page opened, with a "Pause the walkthrough" control; under reduced motion it is a still.
+The accent is pink `#ff74ae`, adjusted from `#ff5fa2` so that dark text on it reaches 7.33:1; text in the accent's tone is deep rose `#8a1159` in the light scheme and `#ff8fc0` in the dark one, and the marks drawn on the slide pictures are `#8a1159` with white text (9.11:1).
+It is set in DM Sans for text, Space Grotesk for headings and JetBrains Mono for measured values, all served from the site itself.
 It has been checked with axe-core and keyboard-only use in headless Chromium. It has not been tried with a real screen reader yet.
 
 ## Size, for slow connections and old phones
 
 Measured with `pnpm build && pnpm size`:
-at the time of writing, the app script is 481.4 kB (145.6 kB gzipped), the style sheet 7.2 kB (2.2 kB gzipped), the two font files 34.7 kB, the pdf.js worker is 1271.9 kB (379.2 kB gzipped), and the first visit saves 37 files, 3069.8 kB, for offline use (1285.3 kB if every file is sent gzipped).
-The service worker saves all of it, with the page's own typeface, pdf.js's fonts and decoders and both sample decks, during the first visit; character maps are left out until a deck needs them.
+at the time of writing, the script both pages share is 475.4 kB (143.5 kB gzipped), the app's own script 6.7 kB (2.8 kB gzipped) and the landing page's 4.5 kB (2.1 kB gzipped), the shared style sheet 10.6 kB (3.1 kB gzipped) and the landing page's 11.6 kB (3.1 kB gzipped), the four font files 63.7 kB, the pdf.js worker is 1271.9 kB (379.2 kB gzipped), and the first visit saves 43 files, 3135.4 kB, for offline use (1326.1 kB if every file is sent gzipped).
+The service worker saves all of it, with the pages' own typefaces, pdf.js's fonts and decoders and both sample decks, during the first visit; character maps are left out until a deck needs them.
 
 ## Status
 
 Working prototype, built in one session.
-Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 120 tests in 13 files and `pnpm e2e` runs 21 browser checks, all passing.
+It was built by AI coding agents directed by the author, Kesh, and all of it was created inside the event's submission window, with no pre-existing code; the app itself uses no AI model.
+Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 122 tests in 13 files and `pnpm e2e` runs 26 browser checks, all passing.
 Not yet tried on real lecture decks exported from PowerPoint, Keynote or Google Slides; the samples are synthetic and the third test file is printed by Chromium.
 
 ## What still needs work
@@ -113,7 +118,9 @@ Shipped in the site:
 | Part | Licence |
 |---|---|
 | [pdf.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist` 6.5.438) | Apache-2.0 |
-| Atkinson Hyperlegible regular and bold, Latin (`@fontsource/atkinson-hyperlegible` 5.3.0) | SIL Open Font License 1.1, `assets/LICENSE-atkinson-hyperlegible.txt` |
+| Space Grotesk 500, Latin (`@fontsource/space-grotesk` 5.3.0) | SIL Open Font License 1.1, `assets/LICENSE-space-grotesk.txt` |
+| DM Sans 400 and 700, Latin (`@fontsource/dm-sans` 5.3.0) | SIL Open Font License 1.1, `assets/LICENSE-dm-sans.txt` |
+| JetBrains Mono 600, Latin (`@fontsource/jetbrains-mono` 5.3.0) | SIL Open Font License 1.1, `assets/LICENSE-jetbrains-mono.txt` |
 | Liberation Sans fonts, shipped with pdf.js | Liberation font licence (GPLv2 with font exception), `pdfjs/standard_fonts/LICENSE_LIBERATION` |
 | Foxit fonts from PDFium, shipped with pdf.js | BSD-3-Clause style, `pdfjs/standard_fonts/LICENSE_FOXIT` |
 | Adobe CMaps, shipped with pdf.js | BSD-3-Clause style, `pdfjs/cmaps/LICENSE` |

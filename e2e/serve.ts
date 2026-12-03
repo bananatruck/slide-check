@@ -18,7 +18,7 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png',
 }
 
-export async function serveDist(port = 0): Promise<{ origin: string; close: () => Promise<void> }> {
+export async function serveDist(port = 0, dist = DIST): Promise<{ origin: string; close: () => Promise<void> }> {
   const server = createServer((req, res) => {
     let path: string
     try {
@@ -37,9 +37,11 @@ export async function serveDist(port = 0): Promise<{ origin: string; close: () =
       res.writeHead(403).end()
       return
     }
-    readFile(join(DIST, relative.endsWith('/') ? `${relative}index.html` : relative))
+    // A folder is served as its index.html, so its type is that of the file sent, not of the path asked for.
+    const file = relative.endsWith('/') ? `${relative}index.html` : relative
+    readFile(join(dist, file))
       .then((body) => {
-        res.writeHead(200, { 'Content-Type': TYPES[extname(relative)] ?? 'application/octet-stream' }).end(body)
+        res.writeHead(200, { 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(body)
       })
       .catch(() => {
         res.writeHead(404).end()
