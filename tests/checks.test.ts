@@ -178,6 +178,12 @@ describe('image and picture checks', () => {
     expect(finding?.measured).toBe('No text layer on this slide; 1 picture, the largest covering 30% of the slide')
   })
 
+  it('says a slide whose only text is marked as decoration has no readable text, not no text layer', () => {
+    const pageNumber = line(0, '7', { x0: 900, y0: 500, x1: 920, y1: 520 }, { artifact: true, readPosition: null })
+    const finding = checkSlide(slide([pageNumber], [picture]), none, DEFAULT_SETTINGS).findings.find((f) => f.check === 'text-in-picture')
+    expect(finding?.measured).toBe('No readable text on this slide: its only line of text is marked as decoration; 1 picture, the largest covering 30% of the slide')
+  })
+
   it('does not report decoration, and lists alt text for a person to judge', () => {
     const report = checkSlide(
       slide([line(0, 'Hi', { x0: 0, y0: 0, x1: 10, y1: 10 })], [{ ...picture, status: 'decorative' }, { ...picture, status: 'described', alt: 'A chart' }]),

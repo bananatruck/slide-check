@@ -245,7 +245,7 @@ function textInPicture(facts: SlideFacts): Finding[] {
     check: 'text-in-picture',
     box: largest.box,
     text: null,
-    measured: `No text layer on this slide; ${String(pictures.length)} picture${pictures.length === 1 ? '' : 's'}, the largest covering ${String(Math.round(area * 100))}% of the slide`,
+    measured: `${facts.lines.length === 0 ? 'No text layer on this slide' : `No readable text on this slide: ${facts.lines.length === 1 ? 'its only line of text is' : `all ${String(facts.lines.length)} lines of text are`} marked as decoration`}; ${String(pictures.length)} picture${pictures.length === 1 ? '' : 's'}, the largest covering ${String(Math.round(area * 100))}% of the slide`,
     detail: 'Any words on this slide are pixels, so a screen reader cannot read them, nobody can search or copy them, and they blur when enlarged. This tool does not read the picture itself, so it cannot say whether it holds words.',
     fix: 'Type the words as real text on the slide, in a text box, and keep the picture only for what is not words. If the picture must stay as it is, such as a photo of a whiteboard, give it alt text that carries its words.',
     estimate: false,
