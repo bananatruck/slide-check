@@ -245,11 +245,16 @@ byId('download-text', HTMLButtonElement).addEventListener('click', () => {
 })
 
 async function readFile(file: File): Promise<void> {
+  // aria-disabled does not stop a file being chosen or dropped, so a file offered during a check is
+  // refused here, before it is read into memory, and named when the check ends.
+  if (busy) {
+    notOpened.push(file.name)
+    return
+  }
   // Checked before the file is read, so an oversized file never fills the tab's memory.
   const refusal = tooLarge(file.size)
   if (refusal !== null) {
-    if (busy) notOpened.push(file.name)
-    else status.textContent = refusal
+    status.textContent = refusal
     return
   }
   await run(new Uint8Array(await file.arrayBuffer()), file.name)
@@ -267,6 +272,11 @@ fileInput.addEventListener('change', () => {
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-sample]')) {
   button.addEventListener('click', () => {
     const name = button.dataset.sample ?? ''
+    // Refused before it is fetched, like a file offered during a check.
+    if (busy) {
+      notOpened.push(name)
+      return
+    }
     void (async () => {
       try {
         const response = await fetch(`${import.meta.env.BASE_URL}samples/${name}`)

@@ -29,4 +29,15 @@ describe('deck-level barriers', () => {
     expect(deckBarriers(complete, [page(), page({ pageNumber: 2 })]).map((b) => b.name)).toEqual(['No text layer'])
     expect(deckBarriers(complete, [page({ images: [picture] }), withText])).toEqual([])
   })
+
+  it('tells text marked as decoration apart from a missing text layer', () => {
+    // A scanned deck whose only text is an Artifact-marked page number has a text layer; what it lacks
+    // is text a screen reader reads.
+    const complete = { pageCount: 2, title: 'T', language: 'en', marked: true }
+    const pageNumber = { ...(withText.lines[0] as SlideFacts['lines'][number]), text: '1', artifact: true }
+    const barriers = deckBarriers(complete, [page({ images: [picture], lines: [pageNumber] }), page({ pageNumber: 2, images: [picture] })])
+    expect(barriers.map((b) => b.name)).toEqual(['No readable text'])
+    expect(barriers[0]?.detail).toMatch(/^All the text in this deck \(1 line\) is marked as decoration/)
+    expect(barriers[0]?.detail).not.toMatch(/text layer|nothing to measure/)
+  })
 })

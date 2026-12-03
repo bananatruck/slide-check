@@ -181,7 +181,7 @@ function lowContrast(facts: SlideFacts, samples: ReadonlyMap<number, ColourSampl
       detail: sample.busyBackground
         ? 'Estimated from the rendered slide. The background behind this text is a picture, a gradient or more than one colour, so the ratio varies along the line; this is the lowest found.'
         : 'Estimated from the rendered slide by the WCAG 2 formula.',
-      fix: contrastFix(sample.text, sample.background, value.replace(/ where.*$/, ''), needed, large),
+      fix: contrastFix(sample.text, sample.background, value.replace(/ where.*$/, ''), needed, large, facts),
       estimate: true,
       colours: { text: sample.text, background: sample.background },
     })
@@ -190,10 +190,16 @@ function lowContrast(facts: SlideFacts, samples: ReadonlyMap<number, ColourSampl
 }
 
 /** Which way to move the colours: a text lighter than its background gets lighter still. */
-function contrastFix(text: Rgb, background: Rgb, value: string, needed: number, large: boolean): string {
+function contrastFix(text: Rgb, background: Rgb, value: string, needed: number, large: boolean, facts: Pick<SlideFacts, 'width' | 'height'>): string {
   const lightText = relativeLuminance(text) > relativeLuminance(background)
   const way = lightText ? 'Make the text lighter or the background darker' : 'Make the text darker or the background lighter'
-  const larger = large ? '' : ' Text of 18 pt or more, or 14 pt bold, needs only 3:1.'
+  // The sizes are those isLargeText applies, turned back into the points of this page.
+  const factor = equivalentSize(1, facts)
+  const sameUnits = Math.abs(factor - 1) < 0.001
+  const sizes = sameUnits
+    ? '18 pt or more, or 14 pt bold,'
+    : `${fmt(18 / factor)} pt or more on this page size, or ${fmt(14 / factor)} pt bold (18 pt or 14 pt bold on a 7.5 inch tall slide),`
+  const larger = large ? '' : ` Text of ${sizes} needs only 3:1.`
   return `This text measures ${value} and needs at least ${fmt(needed)}:1. ${way} until the ratio is at least ${fmt(needed)}:1, and check again.${larger}`
 }
 
@@ -239,7 +245,7 @@ function textInPicture(facts: SlideFacts): Finding[] {
     check: 'text-in-picture',
     box: largest.box,
     text: null,
-    measured: `No text layer on this slide; ${String(pictures.length)} picture${pictures.length === 1 ? '' : 's'}, the largest covering ${String(Math.round(area * 100))}% of the slide`,
+    measured: `${facts.lines.length === 0 ? 'No text layer on this slide' : `No readable text on this slide: ${facts.lines.length === 1 ? 'its only line of text is' : `all ${String(facts.lines.length)} lines of text are`} marked as decoration`}; ${String(pictures.length)} picture${pictures.length === 1 ? '' : 's'}, the largest covering ${String(Math.round(area * 100))}% of the slide`,
     detail: 'Any words on this slide are pixels, so a screen reader cannot read them, nobody can search or copy them, and they blur when enlarged. This tool does not read the picture itself, so it cannot say whether it holds words.',
     fix: 'Type the words as real text on the slide, in a text box, and keep the picture only for what is not words. If the picture must stay as it is, such as a photo of a whiteboard, give it alt text that carries its words.',
     estimate: false,

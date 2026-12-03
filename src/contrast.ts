@@ -41,7 +41,7 @@ export type ColourSample =
       readonly ratio: number
       /** Share of the box covered by the background colour, 0 to 1. */
       readonly backgroundShare: number
-      /** True when no single colour covers half the box, so the background is a picture, a gradient or more than one colour. */
+      /** True when the background is a picture, a gradient or more than one colour: no single colour covers half the box, or a second colour is the background of a stretch of the line. */
       readonly busyBackground: boolean
     }
 
@@ -56,15 +56,26 @@ const BAND_TRIM = 0.25
 
 interface Region {
   readonly background: Rgb
+  /** The colour group of the background. */
+  readonly backgroundKey: number
   readonly backgroundCount: number
   readonly total: number
   /** The text colour and its colour group, or null when no colour stands out. */
   readonly text: { readonly colour: Rgb; readonly key: number } | null
 }
 
-/** Groups the pixels of one rectangle by colour; the most common is the background, and the common colour that contrasts most with it is the text. */
+/**
+ * Groups the pixels of one rectangle by colour; the most common is the background, and the common
+ * colour that contrasts most with it is the text.
+ *
+ * When one exact colour covers at least half the rectangle, that colour is the background and its
+ * pixels are taken out of their group before the text is chosen. Otherwise light text one or two
+ * levels from a plain background, such as #f8f8f8 on white, would fall in the background's group and
+ * be lost; text whose colour differs from the background always counts as ink.
+ */
 function readRegion(pixels: Uint8ClampedArray, width: number, x0: number, x1: number, y0: number, y1: number): Region | null {
   const groups = new Map<number, { count: number; r: number; g: number; b: number }>()
+  const exact = new Map<number, number>()
   for (let y = y0; y < y1; y += 1) {
     for (let x = x0; x < x1; x += 1) {
       const i = (y * width + x) * 4
@@ -80,26 +91,67 @@ function readRegion(pixels: Uint8ClampedArray, width: number, x0: number, x1: nu
         group.g += g
         group.b += b
       }
+      const full = (r << 16) | (g << 8) | b
+      exact.set(full, (exact.get(full) ?? 0) + 1)
     }
   }
   const total = (x1 - x0) * (y1 - y0)
+  if (total <= 0) return null
+  let plain: { colour: number; count: number } | null = null
+  for (const [colour, count] of exact) if (plain === null || count > plain.count) plain = { colour, count }
+  let background: { key: number; count: number; colour: Rgb } | null = null
+  if (plain !== null && plain.count * 2 >= total) {
+    const r = plain.colour >> 16
+    const g = (plain.colour >> 8) & 255
+    const b = plain.colour & 255
+    const key = ((r >> SHIFT) << 10) | ((g >> SHIFT) << 5) | (b >> SHIFT)
+    const group = groups.get(key)
+    if (group !== undefined) {
+      const n = plain.count
+      if (group.count === n) groups.delete(key)
+      else groups.set(key, { count: group.count - n, r: group.r - n * r, g: group.g - n * g, b: group.b - n * b })
+    }
+    background = { key, count: plain.count, colour: [r, g, b] }
+  }
   const colours = [...groups.entries()]
     .map(([key, g]) => ({ key, count: g.count, colour: [g.r / g.count, g.g / g.count, g.b / g.count].map(Math.round) as unknown as Rgb }))
     .sort((a, b) => b.count - a.count)
-  const top = colours[0]
-  if (top === undefined) return null
+  if (background === null) {
+    const top = colours.shift()
+    if (top === undefined) return null
+    background = top
+  }
   const minInk = Math.max(2, total * MIN_INK_SHARE)
   let text: Region['text'] = null
   let best = 1
-  for (const c of colours.slice(1)) {
+  for (const c of colours) {
     if (c.count < minInk) break
-    const ratio = contrastRatio(c.colour, top.colour)
+    const ratio = contrastRatio(c.colour, background.colour)
     if (ratio > best) {
       best = ratio
       text = { colour: c.colour, key: c.key }
     }
   }
-  return { background: top.colour, backgroundCount: top.count, total, text }
+  return { background: background.colour, backgroundKey: background.key, backgroundCount: background.count, total, text }
+}
+
+/**
+ * True when the colour group of the text read from the band covers more than half of every piece of
+ * the whole box height across a stretch at least one band height wide. Read over the whole height, a
+ * glyph covers far less than half of any piece, even in a heavy title, because the top and bottom of
+ * the box hold only ascenders and descenders; a second background, such as a banner the line runs
+ * onto, fills the whole height. The colour is then a background and not the text.
+ */
+function coversStretch(pixels: Uint8ClampedArray, width: number, x0: number, x1: number, box: { y0: number; y1: number; band: number }, whole: Region & { text: { key: number } }): boolean {
+  const piece = Math.max(2, Math.ceil(box.band / 2))
+  let run = 0
+  for (let px = x0; px + piece <= x1; px += piece) {
+    const region = readRegion(pixels, width, px, px + piece, box.y0, box.y1)
+    const covered = region !== null && region.backgroundKey === whole.text.key && region.backgroundKey !== whole.backgroundKey && region.backgroundCount * 2 > region.total
+    run = covered ? run + 1 : 0
+    if (run >= 2) return true
+  }
+  return false
 }
 
 /**
@@ -108,9 +160,10 @@ function readRegion(pixels: Uint8ClampedArray, width: number, x0: number, x1: nu
  * the one that contrasts most with it, which is the solid core of the glyphs rather than their
  * blended edges.
  *
- * When no colour covers half the box (a picture, a gradient, or a line that runs off a banner), one
- * reading of the whole box can take a second background colour for the text. The line is then read
- * in pieces about two band heights wide: the text colour is the one most pieces agree on, and the
+ * When no colour covers half the box (a picture, a gradient, or a line that runs off a banner), or
+ * when the colour picked as the text is itself the background of a stretch of the line wider than a
+ * glyph stroke (a banner covering a fifth of the line), one reading of the whole box can take a second
+ * background colour for the text. The line is then read in pieces about two band heights wide: the text colour is the one most pieces agree on, and the
  * ratio is the lowest between it and the background of any piece where it was found, so the part
  * of the line that is hardest to read decides.
  */
@@ -131,7 +184,9 @@ export function estimateTextColours(pixels: Uint8ClampedArray, width: number, he
   const backgroundShare = whole.backgroundCount / whole.total
   if (backgroundShare >= 0.5) {
     if (whole.text === null) return { kind: 'no-ink', background: whole.background }
-    return { kind: 'measured', text: whole.text.colour, background: whole.background, ratio: contrastRatio(whole.text.colour, whole.background), backgroundShare, busyBackground: false }
+    if (!coversStretch(pixels, width, x0, x1, { y0: boxTop, y1: boxBottom, band: y1 - y0 }, { ...whole, text: whole.text })) {
+      return { kind: 'measured', text: whole.text.colour, background: whole.background, ratio: contrastRatio(whole.text.colour, whole.background), backgroundShare, busyBackground: false }
+    }
   }
 
   const step = Math.max(1, 2 * (y1 - y0))

@@ -89,6 +89,22 @@ describe('estimating text and background colour from pixels', () => {
     expect(sample.kind === 'measured' && sample.ratio).toBeCloseTo(1.92, 2)
   })
 
+  it('measures light text whose colour is close to the background instead of calling it no ink', () => {
+    // #f8f8f8 and white fall in the same colour group of 8 levels per channel, and #f0f0f0 does not;
+    // both are visible text and both get a ratio. By hand: #f8f8f8 on white is 1.062:1, #f0f0f0 1.140:1.
+    for (const [grey, expected] of [[248, 1.062], [240, 1.14]] as const) {
+      const px = canvas(W, H, [255, 255, 255])
+      for (let i = 0; i < 8; i += 1) paint(px, W, 5 + i * 12, 8, 4, 24, [grey, grey, grey])
+      const sample = estimateTextColours(px, W, H, box)
+      expect(sample.kind).toBe('measured')
+      if (sample.kind !== 'measured') return
+      expect(sample.text).toEqual([grey, grey, grey])
+      expect(sample.background).toEqual([255, 255, 255])
+      expect(sample.ratio).toBeCloseTo(expected, 3)
+      expect(sample.busyBackground).toBe(false)
+    }
+  })
+
   it('says when no ink can be seen in the box', () => {
     const px = canvas(W, H, [255, 255, 255])
     expect(estimateTextColours(px, W, H, box).kind).toBe('no-ink')
@@ -104,7 +120,7 @@ describe('estimating text and background colour from pixels', () => {
 
   it('does not take a second background colour for the text, and reports the background the text contrasts least with', () => {
     // Grey text across a line whose left half is white and right half navy, like a title that runs
-    // off a banner. By hand: #888888 on white is 3.54:1 and on navy 4.65:1.
+    // off a banner. By hand: #888888 on white is 3.54:1 and on navy 4.52:1.
     const grey: Rgb = [0x88, 0x88, 0x88]
     for (const [left, right] of [[[255, 255, 255], [0, 0, 128]], [[0, 0, 128], [255, 255, 255]]] as [Rgb, Rgb][]) {
       const px = canvas(W, H, left)
@@ -115,6 +131,39 @@ describe('estimating text and background colour from pixels', () => {
       expect(sample.kind === 'measured' && sample.background).toEqual([255, 255, 255])
       expect(sample.kind === 'measured' && sample.ratio).toBeCloseTo(3.54, 2)
     }
+  })
+
+  it('does not take a second background for the text when it covers a fifth of the line and the first covers more than half', () => {
+    // Grey text across a line that is 80% white and 20% navy. White still covers more than half of the
+    // box, and navy contrasts most with white, so a single reading of the whole box takes navy for the
+    // text at 16.01:1. By hand: #888888 on white is 3.54:1, on navy 4.52:1, so the line's lowest is 3.54:1.
+    const grey: Rgb = [0x88, 0x88, 0x88]
+    const white: Rgb = [255, 255, 255]
+    const navy: Rgb = [0, 0, 128]
+    for (const navyAt of [0, 80]) {
+      const px = canvas(W, H, white)
+      paint(px, W, navyAt, 0, 20, H, navy)
+      for (let i = 0; i < 8; i += 1) paint(px, W, 3 + i * 12, 8, 3, 24, grey)
+      const sample = estimateTextColours(px, W, H, box)
+      expect(sample.kind).toBe('measured')
+      if (sample.kind !== 'measured') return
+      expect(sample.backgroundShare).toBeGreaterThan(0.5)
+      expect(sample.text).toEqual(grey)
+      expect(sample.background).toEqual(white)
+      expect(sample.ratio).toBeCloseTo(3.54, 2)
+      expect(sample.busyBackground).toBe(true)
+    }
+  })
+
+  it('keeps the plain reading for heavy text on one background colour', () => {
+    // Three close strokes, like a bold "m" in a large title, cover more than half of the middle band
+    // across a band height, yet they are glyphs: over the whole height of the box white is the
+    // background everywhere. By hand: #777777 on white is 4.48:1.
+    const px = canvas(W, H, [255, 255, 255])
+    for (const at of [1, 41, 81]) for (const dx of [0, 7, 14]) paint(px, W, at + dx, 12, 5, 16, [0x77, 0x77, 0x77])
+    const sample = estimateTextColours(px, W, H, box)
+    expect(sample.kind === 'measured' && sample.busyBackground).toBe(false)
+    expect(sample.kind === 'measured' && sample.ratio).toBeCloseTo(4.48, 2)
   })
 
   it('returns empty for a box with no pixels', () => {

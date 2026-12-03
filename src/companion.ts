@@ -4,7 +4,7 @@
 import { CHECK_NAMES, isAboveInColumn, type Finding } from './checks.ts'
 import type { Rect } from './contrast.ts'
 import type { DeckBarrier } from './deck.ts'
-import type { DeckFacts, SlideFacts, TextLine } from './extract.ts'
+import type { DeckFacts, SlideFacts, SlideImage, TextLine } from './extract.ts'
 
 export type Block =
   | { readonly kind: 'line'; readonly text: string; readonly bullet: boolean }
@@ -84,13 +84,18 @@ export function companionSlide(facts: SlideFacts): CompanionSlide {
   // Each block keeps the first line it came from, for placing pictures.
   const rest: TextLine[] = []
   const blocks: Block[] = []
+  const pictures = facts.images.filter((i) => i.status !== 'decorative')
+  // A picture goes before the first remaining line that starts below the picture's top in its column.
+  const placesBefore = (image: SlideImage, l: TextLine): boolean => l.box.y0 >= image.box.y0 && overlapsColumn(l.box, image.box)
+  // A word split across two lines is not joined when a picture would go between them.
+  const pictureBefore = (l: TextLine): boolean => pictures.some((image) => placesBefore(image, l) && !rest.some((r) => placesBefore(image, r)))
   for (const l of ordered) {
     if (l === titleLine) continue
     const bullet = BULLET.test(l.text)
     const text = l.text.replace(BULLET, '')
     const previous = blocks[blocks.length - 1]
     const previousLine = rest[rest.length - 1]
-    if (!bullet && previous?.kind === 'line' && previousLine !== undefined && SPLIT_END.test(previous.text) && SPLIT_START.test(text) && overlapsColumn(previousLine.box, l.box)) {
+    if (!bullet && previous?.kind === 'line' && previousLine !== undefined && SPLIT_END.test(previous.text) && SPLIT_START.test(text) && overlapsColumn(previousLine.box, l.box) && !pictureBefore(l)) {
       blocks[blocks.length - 1] = { ...previous, text: previous.text.slice(0, -1) + text }
       continue
     }
@@ -98,10 +103,8 @@ export function companionSlide(facts: SlideFacts): CompanionSlide {
     blocks.push({ kind: 'line', text, bullet })
   }
 
-  // Pictures go before the first remaining line that starts below the picture's top in its column.
-  const pictures = facts.images.filter((i) => i.status !== 'decorative')
   const inserts = pictures.map((image) => {
-    const at = rest.findIndex((l) => l.box.y0 >= image.box.y0 && overlapsColumn(l.box, image.box))
+    const at = rest.findIndex((l) => placesBefore(image, l))
     return { at: at === -1 ? rest.length : at, block: { kind: 'image', alt: image.alt } as const }
   })
   const merged: Block[] = []
@@ -129,6 +132,11 @@ function escapeHtml(text: string): string {
 const NO_ALT = 'Picture with no text alternative in the file.'
 const ORDER_NOTE = 'Text order on each slide follows the file, except that a line that sits above another line in the same column comes first. Slides where this changed the order are marked.'
 
+/** Text from the PDF, escaped, in an element that takes its own direction from its first strong letter. */
+function isolated(text: string): string {
+  return `<span dir="auto">${escapeHtml(text)}</span>`
+}
+
 function slideHeading(slide: CompanionSlide): string {
   return slide.title === null ? `Slide ${String(slide.number)}` : `Slide ${String(slide.number)}: ${slide.title}`
 }
@@ -145,8 +153,8 @@ function authorHtml(fixes: AuthorFixes): string {
   for (const slide of slides) {
     parts.push(`<h3>Slide ${String(slide.number)}</h3>\n<ol>`)
     for (const f of slide.findings) {
-      const quoted = f.text === null ? '' : `: ${escapeHtml(`"${f.text}"`)}`
-      parts.push(`<li>\n<p dir="auto"><strong>${CHECK_NAMES[f.check]}</strong>${f.estimate ? ' (estimate)' : ''}${quoted}</p>\n<p><strong>Measured:</strong> ${escapeHtml(f.measured)}</p>\n<p><strong>How to fix it:</strong> ${escapeHtml(f.fix)}</p>\n</li>`)
+      const quoted = f.text === null ? '' : `: ${isolated(`"${f.text}"`)}`
+      parts.push(`<li>\n<p><strong>${CHECK_NAMES[f.check]}</strong>${f.estimate ? ' (estimate)' : ''}${quoted}</p>\n<p><strong>Measured:</strong> ${escapeHtml(f.measured)}</p>\n<p><strong>How to fix it:</strong> ${escapeHtml(f.fix)}</p>\n</li>`)
     }
     parts.push('</ol>')
   }
@@ -174,7 +182,10 @@ function authorText(fixes: AuthorFixes): string[] {
 export function companionHtml(companion: Companion, sourceName: string, fixes?: AuthorFixes): string {
   const parts: string[] = []
   for (const slide of companion.slides) {
-    parts.push(`<section>\n<h2 dir="auto">${escapeHtml(slideHeading(slide))}</h2>`)
+    // Text from the PDF takes its own direction (dir="auto") in an element apart from the English
+    // label before it; on the whole line, the label's first letter would set the direction.
+    const title = slide.title === null ? '' : `: ${isolated(slide.title)}`
+    parts.push(`<section>\n<h2>Slide ${String(slide.number)}${title}</h2>`)
     if (slide.reordered) parts.push('<p><em>Reading order fixed for this slide: lines above come before lines below them.</em></p>')
     if (slide.title === null && !slide.blocks.some((b) => b.kind === 'line')) parts.push('<p>This slide has no text a screen reader can read.</p>')
     let inList = false
@@ -183,7 +194,7 @@ export function companionHtml(companion: Companion, sourceName: string, fixes?: 
       if (isItem && !inList) parts.push('<ul>')
       if (!isItem && inList) parts.push('</ul>')
       inList = isItem
-      if (block.kind === 'image') parts.push(`<p dir="auto"><strong>Picture:</strong> ${escapeHtml(block.alt ?? NO_ALT)}</p>`)
+      if (block.kind === 'image') parts.push(`<p><strong>Picture:</strong> ${block.alt === null ? NO_ALT : isolated(block.alt)}</p>`)
       else if (block.bullet) parts.push(`<li dir="auto">${escapeHtml(block.text)}</li>`)
       else parts.push(`<p dir="auto">${escapeHtml(block.text)}</p>`)
     }
