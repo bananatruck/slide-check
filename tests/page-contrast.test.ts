@@ -1,5 +1,6 @@
-// The page must meet the contrast rules it checks slides against. These pairs are every text and
-// control colour in src/style.css against the surfaces it is drawn on, in both colour schemes.
+// The page must meet the contrast rules it checks slides against, and more: its text meets WCAG AAA.
+// These pairs are every text and control colour in src/style.css against the surfaces it is drawn on,
+// in both colour schemes, and the fixed colours of the tags drawn on the slide pictures (src/render.ts).
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -28,23 +29,23 @@ function ratio(theme: Map<string, string>, a: string, b: string): number {
   return contrastRatio(rgb(ca), rgb(cb))
 }
 
-// [foreground, background]: text drawn on a surface needs 4.5:1.
+// [foreground, background]: text drawn on a surface needs 7:1 (WCAG AAA for body text).
 const TEXT_PAIRS = [
-  ['text', 'bg'], ['text', 'panel'], ['muted', 'bg'], ['muted', 'panel'], ['accent', 'bg'], ['accent', 'panel'],
-  ['accent-text', 'accent'], ['ok', 'bg'], ['text', 'tag-bg'], ['bg', 'text'], ['#000000', '#ffd60a'],
+  ['text', 'bg'], ['muted', 'bg'], ['text', 'wash'], ['muted', 'wash'], ['accent', 'bg'],
+  ['accent-text', 'accent'], ['bg', 'text'], ['#ffffff', '#a0156a'], ['#a0156a', '#ffffff'],
 ] as const
-// Control borders and the focus outline need 3:1 against what they sit on.
-const UI_PAIRS = [['line', 'bg'], ['line', 'panel'], ['accent', 'bg'], ['accent', 'panel'], ['text', 'bg'], ['text', 'panel']] as const
+// Control borders, the status bars and the focus outline need 3:1 against what they sit on.
+const UI_PAIRS = [['line', 'bg'], ['line', 'wash'], ['accent', 'bg'], ['accent', 'wash'], ['text', 'bg'], ['text', 'wash']] as const
 
 describe('the page meets the contrast rules it checks', () => {
   it('reads both colour schemes from the style sheet', () => {
-    expect(light.size).toBeGreaterThanOrEqual(10)
+    expect(light.size).toBeGreaterThanOrEqual(7)
     expect(dark.get('bg')).toBe('#121212')
   })
 
   for (const [name, theme] of [['light', light], ['dark', dark]] as const) {
-    it(`gives every text colour at least 4.5:1 in the ${name} scheme`, () => {
-      const failing = TEXT_PAIRS.filter(([a, b]) => ratio(theme, a, b) < 4.5).map(([a, b]) => `${a} on ${b}: ${ratio(theme, a, b).toFixed(2)}`)
+    it(`gives every text colour at least 7:1 in the ${name} scheme`, () => {
+      const failing = TEXT_PAIRS.filter(([a, b]) => ratio(theme, a, b) < 7).map(([a, b]) => `${a} on ${b}: ${ratio(theme, a, b).toFixed(2)}`)
       expect(failing).toEqual([])
     })
 

@@ -1,18 +1,37 @@
+/*
+  One family, drawn for readers with low vision; one accent, the proof mark, which always comes with
+  a second cue (a box, a tag with words, a bar with a mark). Body text is at least 7:1 (WCAG AAA).
+*/
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 400;
+  /* Optional: the page never reflows when the font arrives; it is preloaded and saved for offline use. */
+  font-display: optional;
+  src: url('@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  font-style: normal;
+  font-weight: 700;
+  font-display: optional;
+  src: url('@fontsource/atkinson-hyperlegible/files/atkinson-hyperlegible-latin-700-normal.woff2') format('woff2');
+}
+
 :root {
-  --text: #111111;
-  --muted: #3d3d3d;
+  --text: #1f1a2e;
+  --muted: #4a4458;
   --bg: #ffffff;
-  --panel: #f3f3f3;
-  --line: #4a4a4a;
-  --accent: #003f8a;
+  --wash: #fbf0f6;
+  --line: #6e6780;
+  --accent: #a0156a;
   --accent-text: #ffffff;
-  --focus: #ffd60a;
-  --ok: #0b5d1e;
-  --tag-bg: #fff2b3;
   color-scheme: light dark;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  font-size: 112.5%;
-  line-height: 1.55;
+  font-family: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 125%;
+  line-height: 1.6;
   color: var(--text);
   background: var(--bg);
 }
@@ -20,14 +39,12 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --text: #f2f2f2;
-    --muted: #d0d0d0;
+    --muted: #cfcbd6;
     --bg: #121212;
-    --panel: #1f1f1f;
-    --line: #b8b8b8;
-    --accent: #9cc7ff;
-    --accent-text: #000000;
-    --ok: #8fe3a3;
-    --tag-bg: #4a3d00;
+    --wash: #2a1622;
+    --line: #a8a2b4;
+    --accent: #f7a8d8;
+    --accent-text: #121212;
   }
 }
 
@@ -42,25 +59,41 @@ body {
 }
 
 .wrap {
-  max-width: 64rem;
+  max-width: 68rem;
   margin: 0 auto;
-  padding: 0 1rem;
+  padding: 0 1.25rem;
 }
 
 h1,
 h2,
 h3 {
   line-height: 1.2;
+  font-weight: 700;
+}
+
+h2 {
+  font-size: 1.75rem;
+  margin: 0 0 1rem;
+}
+
+h3 {
+  font-size: 1.35rem;
+}
+
+p,
+li {
+  max-width: 40rem;
 }
 
 a {
-  color: var(--accent);
+  color: var(--text);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
 }
 
 :focus-visible {
-  outline: 3px solid var(--text);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 6px var(--focus);
+  outline: 4px solid var(--text);
+  outline-offset: 3px;
 }
 
 .visually-hidden {
@@ -78,10 +111,11 @@ a {
 .skip-link {
   position: absolute;
   left: 0.5rem;
-  top: -4rem;
-  padding: 0.5rem 1rem;
+  top: -5rem;
+  padding: 0.75rem 1.25rem;
   background: var(--text);
   color: var(--bg);
+  font-weight: 700;
   z-index: 10;
 }
 
@@ -89,56 +123,81 @@ a {
   top: 0.5rem;
 }
 
+/* Header */
+
 .site-header {
-  border-bottom: 3px solid var(--text);
-  padding: 1rem 0 0.5rem;
+  padding: 2.25rem 0 0.5rem;
 }
 
 .site-header h1 {
-  margin: 0 0 0.25rem;
-  font-size: 2.25rem;
+  margin: 0 0 0.75rem;
+  font-size: 3rem;
+  line-height: 1.05;
 }
 
 .lede {
-  font-size: 1.2rem;
-  margin: 0 0 0.5rem;
+  font-size: 1.4rem;
+  line-height: 1.45;
+  max-width: 34rem;
+  margin: 0 0 1rem;
 }
 
 .privacy {
-  margin: 0 0 0.5rem;
+  margin: 0;
   color: var(--muted);
 }
 
-.panel {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 0.5rem 1rem 1rem;
-  margin: 1.5rem 0;
+.privacy strong {
+  color: var(--text);
+}
+
+/* Choosing a deck */
+
+.choose {
+  margin: 1.75rem 0 2.5rem;
 }
 
 .picker label,
 .settings label {
   display: block;
   font-weight: 700;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.5rem;
 }
 
 input[type='file'] {
   font: inherit;
-  max-width: 100%;
+  width: 100%;
+  max-width: 40rem;
   padding: 0.5rem;
-  border: 2px dashed var(--line);
-  border-radius: 6px;
+  border: 2px solid var(--line);
+  border-radius: 4px;
   background: var(--bg);
   color: var(--text);
-  width: 100%;
+}
+
+/* The browser's own "Choose file" button, made the size of the page's main action. */
+input[type='file']::file-selector-button {
+  font: inherit;
+  font-weight: 700;
+  min-height: 3rem;
+  margin-right: 1rem;
+  padding: 0.5rem 1.25rem;
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+input[type='file']:hover::file-selector-button {
+  text-decoration: underline;
 }
 
 input[type='number'] {
   font: inherit;
   width: 6rem;
-  padding: 0.35rem 0.5rem;
+  min-height: 3rem;
+  padding: 0.35rem 0.6rem;
   border: 2px solid var(--line);
   border-radius: 4px;
   background: var(--bg);
@@ -147,29 +206,34 @@ input[type='number'] {
 
 .hint {
   color: var(--muted);
-  margin: 0.25rem 0 0;
+  margin: 0.5rem 0 0;
+}
+
+#sample-intro {
+  margin: 1.5rem 0 0;
 }
 
 .buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-  margin: 0.5rem 0;
+  margin: 0.75rem 0;
 }
 
 button {
   font: inherit;
-  font-weight: 600;
-  min-height: 2.75rem;
-  padding: 0.5rem 1rem;
-  border: 2px solid var(--accent);
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--accent-text);
+  font-weight: 700;
+  min-height: 3rem;
+  padding: 0.5rem 1.25rem;
+  border: 2px solid var(--text);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
   cursor: pointer;
 }
 
 button:hover {
+  background: var(--wash);
   text-decoration: underline;
 }
 
@@ -184,19 +248,83 @@ details {
 summary {
   cursor: pointer;
   font-weight: 700;
+  min-height: 3rem;
   padding: 0.6rem 0;
 }
 
+/* The status line: the bar beside it shows the state by its shape as well as its colour. */
+
 .status {
   font-weight: 700;
-  font-size: 1.1rem;
+  font-size: 1.15rem;
   min-height: 1.6em;
+  margin: 1rem 0 0;
+}
+
+.status[data-state] {
+  padding: 0.6rem 1rem;
+  border-left: 6px solid var(--text);
+}
+
+.status[data-state='busy'] {
+  border-left-style: dotted;
+}
+
+.status[data-state='error'] {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  border-left-color: var(--accent);
+  background: var(--wash);
+}
+
+.status[data-state='error']::before {
+  /* The empty alternative keeps the mark out of what a screen reader announces. */
+  content: '!' / '';
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Results */
+
+#results {
+  border-top: 2px solid var(--text);
+  padding-top: 2rem;
+}
+
+#results-heading {
+  font-size: 2rem;
+  overflow-wrap: anywhere;
+}
+
+#deck-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 3rem;
+  align-items: start;
+}
+
+#deck-summary h3 {
+  grid-column: 1 / -1;
+  margin: 0 0 0.75rem;
+}
+
+#deck-summary .counts {
+  grid-column: 2;
+  grid-row: 2 / span 2;
+  margin-top: 0;
 }
 
 .facts {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 0.25rem 1rem;
+  gap: 0.25rem 1.25rem;
   margin: 0 0 1rem;
 }
 
@@ -209,6 +337,10 @@ summary {
   overflow-wrap: anywhere;
 }
 
+.barriers {
+  padding-left: 1.25rem;
+}
+
 .barriers li {
   margin-bottom: 0.5rem;
 }
@@ -217,25 +349,37 @@ summary {
   border-collapse: collapse;
   margin: 1rem 0;
   width: 100%;
-  max-width: 36rem;
 }
 
 .counts caption {
   text-align: left;
   font-weight: 700;
-  padding-bottom: 0.25rem;
+  padding-bottom: 0.4rem;
 }
 
 .counts th,
 .counts td {
-  border: 1px solid var(--line);
-  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  padding: 0.4rem 0.5rem 0.4rem 0;
   text-align: left;
+  vertical-align: top;
+}
+
+.counts thead th {
+  border-bottom: 2px solid var(--text);
 }
 
 .counts td {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.text-version {
+  margin: 2.5rem 0 0;
+}
+
+.text-version h3 {
+  margin: 0 0 0.5rem;
 }
 
 .preview {
@@ -244,47 +388,56 @@ summary {
   max-height: 24rem;
   overflow: auto;
   background: var(--bg);
-  border: 1px solid var(--line);
-  padding: 0.75rem;
+  border: 2px solid var(--line);
+  padding: 1rem;
+  font: inherit;
   font-size: 1rem;
 }
 
 .filter {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin: 1rem 0;
+  gap: 0.75rem;
+  min-height: 3rem;
+  margin: 2rem 0 0;
+  font-weight: 700;
 }
 
 .filter input {
-  width: 1.4rem;
-  height: 1.4rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: 0;
+  accent-color: var(--accent);
 }
 
+/* One slide: the picture with its marks, and the findings that explain them. */
+
 .slide {
-  border-top: 3px solid var(--text);
-  padding-top: 0.5rem;
-  margin-top: 1.5rem;
+  border-top: 2px solid var(--text);
+  padding-top: 1rem;
+  margin-top: 2.5rem;
 }
 
 .slide h3 {
-  margin: 0.25rem 0 0.75rem;
-  font-size: 1.5rem;
+  margin: 0 0 1rem;
+  font-size: 1.6rem;
 }
 
 .slide .count {
   font-weight: 400;
-  font-size: 1.1rem;
+  font-size: 1.2rem;
+  color: var(--muted);
 }
 
 .slide-body {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: 1.25rem;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 2rem;
   align-items: start;
 }
 
 .thumb {
+  display: block;
   width: 100%;
   height: auto;
   border: 1px solid var(--line);
@@ -298,44 +451,66 @@ summary {
 }
 
 .finding {
-  border-left: 6px solid var(--text);
-  padding: 0.25rem 0 0.25rem 0.75rem;
-  margin-bottom: 1rem;
+  margin: 0 0 1.75rem;
 }
 
 .finding p {
-  margin: 0.2rem 0;
+  margin: 0.3rem 0;
 }
 
 .finding-title {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0 0.75rem;
+}
+
+/* The same tag as on the slide picture: the number, then the measured value. */
+.tag-pair {
+  display: inline-flex;
+}
+
+.num,
+.mark {
+  display: inline-block;
+  font-weight: 700;
+  line-height: 1.3;
+  padding: 0.15rem 0.55rem;
+  border: 2px solid var(--accent);
 }
 
 .num {
-  display: inline-block;
-  min-width: 1.8rem;
+  min-width: 2.2rem;
   text-align: center;
-  font-weight: 700;
-  background: #ffd60a;
-  color: #000000;
-  border: 2px solid #000000;
+  background: var(--bg);
+  color: var(--accent);
 }
 
+.mark {
+  background: var(--accent);
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.finding-title strong {
+  font-size: 1.15rem;
+}
+
+/* An estimate is marked by a dashed outline and its word, never by colour alone. */
 .tag {
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   font-weight: 700;
-  padding: 0 0.4rem;
-  border: 1px solid var(--line);
-  background: var(--tag-bg);
+  padding: 0 0.5rem;
+  border: 2px dashed var(--text);
   color: var(--text);
 }
 
 .quote {
-  font-style: italic;
   overflow-wrap: anywhere;
+}
+
+.measured {
+  font-weight: 700;
 }
 
 .label {
@@ -349,37 +524,65 @@ summary {
 .swatches {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: 0.5rem 1.25rem;
 }
 
 .swatch-pair {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
   font-variant-numeric: tabular-nums;
 }
 
 .swatch {
   display: inline-block;
-  width: 1.4rem;
-  height: 1.4rem;
+  width: 1.5rem;
+  height: 1.5rem;
   border: 2px solid var(--text);
 }
 
+/* A clear slide: a drawn tick and the words, no colour needed. */
 .clear {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   font-weight: 700;
-  color: var(--ok);
+}
+
+.clear::before {
+  content: '';
+  flex: none;
+  width: 0.7rem;
+  height: 1.2rem;
+  margin: 0 0.35rem 0.3rem;
+  border: solid var(--text);
+  border-width: 0 4px 4px 0;
+  transform: rotate(45deg);
 }
 
 .notes {
-  margin: 0.5rem 0 0;
+  margin: 0.75rem 0 0;
   padding-left: 1.25rem;
   color: var(--muted);
 }
 
-.about li {
-  margin-bottom: 0.5rem;
+/* What is measured */
+
+.about {
+  margin: 3rem 0 0;
+  border-top: 2px solid var(--text);
+  padding-top: 2rem;
 }
+
+.about ul {
+  padding-left: 1.25rem;
+}
+
+.about li {
+  margin-bottom: 0.9rem;
+}
+
+/* Footer */
 
 .network {
   font-weight: 700;
@@ -389,19 +592,32 @@ summary {
 }
 
 .site-footer {
-  border-top: 3px solid var(--text);
-  margin-top: 2rem;
-  padding: 0.5rem 0 1.5rem;
+  margin-top: 3rem;
+  padding: 1rem 0 2rem;
   color: var(--muted);
 }
 
-@media (max-width: 48rem) {
+@media (max-width: 52rem) {
+  #deck-summary,
   .slide-body {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  #deck-summary .counts {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .site-header {
+    padding-top: 2rem;
+  }
+
   .site-header h1 {
-    font-size: 1.9rem;
+    font-size: 2.4rem;
+  }
+
+  .lede {
+    font-size: 1.2rem;
   }
 }
 

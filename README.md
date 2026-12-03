@@ -79,14 +79,15 @@ It checks the planted findings from real rendered pixels, keyboard-only use (inc
 
 Standard PDF fonts are rendered from the fonts shipped with pdf.js rather than system fonts, so the pixels measured are the same on every machine.
 
-The page follows what it checks: native controls with labels, a skip link, visible focus, a polite status line for progress, focus moved to the results when they are ready, light and dark colour schemes with high contrast, and a single-column layout at phone width.
+The page follows what it checks: native controls with labels, a skip link, visible focus, a polite status line for progress, focus moved to the results when they are ready, light and dark colour schemes with text at 7:1 or more (WCAG AAA, checked by a unit test), one accent colour that always comes with a second cue (a box, a tag with words, a bar with a mark), no motion, and a single-column layout at phone width.
+It is set in Atkinson Hyperlegible, a typeface drawn by the Braille Institute for readers with low vision, served from the site itself.
 It has been checked with axe-core and keyboard-only use in headless Chromium. It has not been tried with a real screen reader yet.
 
 ## Size, for slow connections and old phones
 
 Measured with `pnpm build && pnpm size`:
-at the time of writing, the app script is 473.1 kB (142.8 kB gzipped), the pdf.js worker is 1271.9 kB (379.2 kB gzipped), and the first visit saves 35 files, 3024.0 kB, for offline use (1247.0 kB if every file is sent gzipped).
-The service worker saves all of it, with pdf.js's fonts and decoders and both sample decks, during the first visit; character maps are left out until a deck needs them.
+at the time of writing, the app script is 481.4 kB (145.6 kB gzipped), the style sheet 7.2 kB (2.2 kB gzipped), the two font files 34.7 kB, the pdf.js worker is 1271.9 kB (379.2 kB gzipped), and the first visit saves 37 files, 3069.8 kB, for offline use (1285.3 kB if every file is sent gzipped).
+The service worker saves all of it, with the page's own typeface, pdf.js's fonts and decoders and both sample decks, during the first visit; character maps are left out until a deck needs them.
 
 ## Status
 
@@ -112,6 +113,7 @@ Shipped in the site:
 | Part | Licence |
 |---|---|
 | [pdf.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist` 6.5.438) | Apache-2.0 |
+| [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) regular and bold, Latin (`@fontsource/atkinson-hyperlegible` 5.3.0) | SIL Open Font License 1.1, `assets/LICENSE-atkinson-hyperlegible.txt` |
 | Liberation Sans fonts, shipped with pdf.js | Liberation font licence (GPLv2 with font exception), `pdfjs/standard_fonts/LICENSE_LIBERATION` |
 | Foxit fonts from PDFium, shipped with pdf.js | BSD-3-Clause style, `pdfjs/standard_fonts/LICENSE_FOXIT` |
 | Adobe CMaps, shipped with pdf.js | BSD-3-Clause style, `pdfjs/cmaps/LICENSE` |

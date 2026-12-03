@@ -117,6 +117,8 @@ export function offline(): Plugin {
         this.emitFile({ type: 'asset', fileName: path, source })
         hash.update(path).update(source)
       }
+      // The page's typeface is shipped under the SIL Open Font License, which travels with the font files.
+      this.emitFile({ type: 'asset', fileName: 'assets/LICENSE-atkinson-hyperlegible.txt', source: readFileSync(join(import.meta.dirname, '..', 'node_modules', '@fontsource', 'atkinson-hyperlegible', 'LICENSE')) })
       const precache = new Set<string>([base])
       for (const [fileName, output] of Object.entries(bundle).sort(([a], [b]) => a.localeCompare(b))) {
         hash.update(fileName).update(output.type === 'chunk' ? output.code : output.source)
