@@ -464,6 +464,26 @@ try {
     await offlineContext.close()
     return `offline: ${status}`
   })
+
+  await test('after a first visit to the landing page alone, it and the app work offline', async () => {
+    const offlineContext = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    const first = await offlineContext.newPage()
+    await first.goto(root)
+    await first.getByText(/^Ready to work offline/).waitFor({ timeout: 30_000 })
+    await first.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 30_000 })
+    await offlineContext.setOffline(true)
+    await first.reload()
+    // The hero checks the sample deck again, from the saved copies of the page, pdf.js and the sample.
+    await first.locator('#demo-result[data-state="result"]').waitFor({ timeout: 60_000 })
+    const tag = (await first.locator('#demo-result .finding .mark').textContent()) ?? ''
+    await first.getByRole('banner').getByRole('link', { name: 'Open the app' }).click()
+    await first.locator('#file-input').waitFor({ timeout: 10_000 })
+    await loadSample(first, 'Accessible sample deck')
+    const status = (await first.getByRole('status').textContent()) ?? ''
+    await offlineContext.close()
+    assert(tag === '2.07:1', `offline hero tag ${tag}`)
+    return `offline: hero ${tag}; app ${status}`
+  })
 } finally {
   await browser.close()
   await server.close()
