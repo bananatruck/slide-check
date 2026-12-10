@@ -2,7 +2,8 @@
 // It supports exactly what the sample decks need: text in the two standard Helvetica faces,
 // filled rectangles, RGB raster images, and, for tagged decks, a structure tree with
 // headings, paragraphs, figures with alt text and artifacts.
-// Output is deterministic: the same deck always gives the same bytes.
+// Output is deterministic: the same deck always gives the same bytes with the same zlib build. Other
+// zlib builds can compress the pictures to different bytes of the same content.
 
 import { deflateSync } from 'node:zlib'
 
