@@ -102,8 +102,18 @@ function showResult(checked: Checked): void {
 }
 
 function showError(error: unknown): void {
+  const reason = error instanceof Error ? error.message : String(error)
   status.dataset.state = 'error'
-  status.textContent = `Could not check the sample: ${error instanceof Error ? error.message : String(error)}`
+  status.textContent = `Could not check the sample: ${reason}`
+  press.classList.remove('pressed')
+  // The window's body is inert, hidden from screen readers, so the caption outside it says what happened.
+  $('demo-note').textContent = `The sample deck could not be checked in this tab: ${reason}. The live parts of this page have nothing to show; open the app to check a deck of your own.`
+  // Every place that waits for the check stops saying it is checking.
+  for (const id of ['proof-slide', 'proof-fix', 'proof-text', 'story-reading']) {
+    const slot = $(id)
+    const waiting = slot.querySelector('.proof-wait, .story-wait') ?? slot
+    waiting.textContent = 'Not shown: the sample deck could not be checked in this tab.'
+  }
 }
 
 /** Fills the proofs and the example from the same check, once. */

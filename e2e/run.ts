@@ -142,6 +142,21 @@ try {
     return 'still result, no control'
   })
 
+  await test('landing page: when the sample cannot be checked, the page says so where a screen reader reads it, and stops saying it is checking', async () => {
+    const landing = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await landing.route('**/samples/water-cycle-with-problems.pdf', (route) => route.fulfill({ status: 404, body: '' }))
+    await landing.goto(root)
+    await landing.locator('#demo-status[data-state="error"]').waitFor({ timeout: 60_000 })
+    const waiting = await landing.locator('#proof-slide, #proof-fix, #proof-text, #story-reading').evaluateAll((slots) => slots.filter((s) => s.textContent.includes('Checking the sample deck')).map((s) => s.id))
+    const note = (await landing.locator('#demo-note').textContent()) ?? ''
+    const toggleHidden = await landing.locator('#demo-toggle').isHidden()
+    await landing.close()
+    assert(waiting.length === 0, `still say they are checking: ${waiting.join(', ')}`)
+    assert(note.startsWith('The sample deck could not be checked in this tab'), note)
+    assert(toggleHidden, 'the walkthrough control shows with nothing to walk through')
+    return note
+  })
+
   await test('landing page: "Open the app" leads to the app in one click, and the app links back', async () => {
     const landing = await browser.newPage({ viewport: { width: 1440, height: 900 } })
     await landing.goto(root)
