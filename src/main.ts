@@ -279,6 +279,9 @@ minSize.addEventListener('change', () => {
   // A size brought into range, or the default for an empty field, is shown in the field and said.
   const adjusted = minSize.value.trim() === '' || Number(minSize.value) !== used
   if (adjusted) minSize.value = String(used)
+  // During a check the deck on screen is the previous one: redrawing it would say "Done." while the
+  // check runs on. The check shows its results with the setting as it is when it ends.
+  if (busy) return
   if (current !== null) show()
   if (adjusted) {
     const note = `Smallest text size set to ${String(used)} pt: the setting takes ${minSize.min} to ${minSize.max} pt.`

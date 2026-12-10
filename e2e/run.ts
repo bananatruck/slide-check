@@ -403,6 +403,24 @@ try {
     return status
   })
 
+  await test('changing the minimum size while a deck is being checked does not say "Done." before the check ends, and the new size applies to it', async () => {
+    await page.getByRole('button', { name: 'Accessible sample deck' }).click()
+    await page.waitForFunction(() => /^(Opening|Checking)/.test(document.getElementById('status')?.textContent ?? ''), undefined, { timeout: 30_000 })
+    const during = await page.evaluate(() => {
+      const field = document.getElementById('min-size') as HTMLInputElement
+      field.value = '30'
+      field.dispatchEvent(new Event('change'))
+      return document.getElementById('status')?.textContent ?? ''
+    })
+    await page.waitForFunction(() => document.getElementById('status')?.textContent.startsWith('Done.') === true && document.getElementById('results-heading')?.textContent === 'Results for water-cycle-accessible.pdf', undefined, { timeout: 60_000 })
+    const small = await page.locator('li.finding').filter({ hasText: 'Text too small' }).count()
+    await page.getByLabel(/Smallest text size allowed/).fill('18')
+    await page.getByLabel(/Smallest text size allowed/).dispatchEvent('change')
+    assert(/^(Opening|Checking)/.test(during), `the status line said "${during}" during the check`)
+    assert(small > 0, 'the 30 pt minimum set during the check was not applied to its results')
+    return `${during} / ${String(small)} lines under 30 pt`
+  })
+
   await test('keyboard focus stays on the file picker when the chosen file cannot be read', async () => {
     await page.locator('#file-input').focus()
     await page.locator('#file-input').setInputFiles({ name: 'not-a-deck.pdf', mimeType: 'application/pdf', buffer: Buffer.from('not a pdf') })
