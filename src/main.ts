@@ -3,7 +3,7 @@
 import './theme.css'
 import './style.css'
 import { analyse, checkDeck, type AnalysedDeck, type CheckedSlide } from './analyse.ts'
-import { CHECK_NAMES, CHECK_ORDER, DEFAULT_SETTINGS, type CheckId, type Settings } from './checks.ts'
+import { CHECK_NAMES, CHECK_ORDER, minSizeSetting, type CheckId, type Settings } from './checks.ts'
 import { buildCompanion, companionHtml, companionText, type AuthorFixes } from './companion.ts'
 import { deckBarriers } from './deck.ts'
 import { describeError, tooLarge, unreadableFile } from './errors.ts'
@@ -37,8 +37,8 @@ let shownFixes: AuthorFixes | null = null
 let notOpened: string[] = []
 
 function settings(): Settings {
-  const value = Number(minSize.value)
-  return { minSize: Number.isFinite(value) && value >= 1 ? value : DEFAULT_SETTINGS.minSize }
+  // The field's own min and max, so the page and the checks agree on the range.
+  return { minSize: minSizeSetting(minSize.value, Number(minSize.min), Number(minSize.max)) }
 }
 
 /** Sets the status line and its state, which the page shows by the shape of the bar beside it. */
@@ -275,7 +275,15 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-sample]
 }
 
 minSize.addEventListener('change', () => {
+  const used = settings().minSize
+  // A size brought into range, or the default for an empty field, is shown in the field and said.
+  const adjusted = minSize.value.trim() === '' || Number(minSize.value) !== used
+  if (adjusted) minSize.value = String(used)
   if (current !== null) show()
+  if (adjusted) {
+    const note = `Smallest text size set to ${String(used)} pt: the setting takes ${minSize.min} to ${minSize.max} pt.`
+    say('done', current === null ? note : `${status.textContent} ${note}`)
+  }
 })
 onlyProblems.addEventListener('change', () => {
   applyFilter()

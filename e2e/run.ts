@@ -291,6 +291,26 @@ try {
     return `${String(small.length)} lines under 30 pt on slide 2`
   })
 
+  await test('a minimum size outside the 8 to 60 pt the setting allows is brought into range, shown in the field and said in the status line', async () => {
+    const field = page.getByLabel(/Smallest text size allowed/)
+    const seen: string[] = []
+    for (const typed of ['2', '400', '']) {
+      await field.fill(typed)
+      await field.dispatchEvent('change')
+      const status = (await page.getByRole('status').textContent()) ?? ''
+      seen.push(`${typed || 'empty'} -> ${await field.inputValue()}: ${status.slice(status.indexOf('Smallest'))}`)
+    }
+    await field.fill('18')
+    await field.dispatchEvent('change')
+    const expected = [
+      '2 -> 8: Smallest text size set to 8 pt: the setting takes 8 to 60 pt.',
+      '400 -> 60: Smallest text size set to 60 pt: the setting takes 8 to 60 pt.',
+      'empty -> 18: Smallest text size set to 18 pt: the setting takes 8 to 60 pt.',
+    ]
+    assert(JSON.stringify(seen) === JSON.stringify(expected), seen.join(' / '))
+    return seen.join(' / ')
+  })
+
   await test('the filter for slides with findings says what it shows', async () => {
     await page.getByLabel('Show only slides with findings').check()
     const shown = (await page.getByRole('status').textContent()) ?? ''

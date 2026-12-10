@@ -41,6 +41,17 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = { minSize: 18 }
 
+/**
+ * The smallest text size to use for what was typed in the setting, whose field allows min to max:
+ * a number in that range as it is, one outside it brought to the nearer end, and the default when
+ * nothing usable was typed. A size of 2 pt or 400 pt would otherwise be used as typed, unannounced.
+ */
+export function minSizeSetting(typed: string, min: number, max: number): number {
+  const value = typed.trim() === '' ? Number.NaN : Number(typed)
+  if (!Number.isFinite(value)) return DEFAULT_SETTINGS.minSize
+  return Math.min(max, Math.max(min, value))
+}
+
 /** The height in points of a standard slide (7.5 inches); sizes are scaled to it. */
 export const STANDARD_SLIDE_HEIGHT = 540
 

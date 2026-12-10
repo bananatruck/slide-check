@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkSlide, equivalentSize, fmt, isAboveInColumn, isLargeText, readLate, DEFAULT_SETTINGS } from '../src/checks.ts'
+import { checkSlide, equivalentSize, fmt, isAboveInColumn, isLargeText, minSizeSetting, readLate, DEFAULT_SETTINGS } from '../src/checks.ts'
 import { contrastRatio, type ColourSample, type Rect, type Rgb } from '../src/contrast.ts'
 import type { SlideFacts, SlideImage, TextLine } from '../src/extract.ts'
 
@@ -79,6 +79,22 @@ describe('size rules', () => {
     const facts = slide([line(0, 'Body', { x0: 0, y0: 0, x1: 10, y1: 10 }, { size: 20 })])
     expect(checkSlide(facts, none, { minSize: 18 }).findings).toHaveLength(0)
     expect(checkSlide(facts, none, { minSize: 24 }).findings).toHaveLength(1)
+  })
+})
+
+describe('the smallest size setting', () => {
+  it('uses a size within the allowed range as typed, and brings one outside it to the nearer end', () => {
+    expect(minSizeSetting('24', 8, 60)).toBe(24)
+    expect(minSizeSetting('20.5', 8, 60)).toBe(20.5)
+    expect(minSizeSetting('2', 8, 60)).toBe(8)
+    expect(minSizeSetting('0', 8, 60)).toBe(8)
+    expect(minSizeSetting('400', 8, 60)).toBe(60)
+  })
+
+  it('falls back to the default when nothing usable was typed', () => {
+    expect(minSizeSetting('', 8, 60)).toBe(DEFAULT_SETTINGS.minSize)
+    expect(minSizeSetting('  ', 8, 60)).toBe(DEFAULT_SETTINGS.minSize)
+    expect(minSizeSetting('abc', 8, 60)).toBe(DEFAULT_SETTINGS.minSize)
   })
 })
 
