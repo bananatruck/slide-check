@@ -65,7 +65,7 @@ pnpm size         # size of dist/: the scripts, and what the first visit saves f
 ```
 
 The browser test needs a Chromium: set `CHROMIUM_PATH` to one, or run `pnpm exec playwright-core install chromium` first.
-It checks the landing page (its hero runs the app on the sample deck and shows the 2.07:1 finding with its fix, the walkthrough pauses, it is a still under reduced motion, it says so in its caption and stops saying it is checking when the sample cannot be checked, "Open the app" reaches the app in one click, and axe-core in light and dark at 1440 and 390 pixels wide), then, in the app, the planted findings from real rendered pixels, keyboard-only use (including that focus stays put when a file cannot be read), that a file the browser cannot read from the device is named with what to do, that each finding's number is read out, axe-core in light and dark colour schemes, the 390 pixel layout, that every finding says how to fix it and the download carries the same advice, the text version download and its axe-core result, that a file dropped during a check is named rather than lost, that no request goes to another origin, and that the page works offline after the first load.
+It checks the landing page (its hero runs the app on the sample deck and shows the 2.07:1 finding with its fix, the walkthrough pauses, it is a still under reduced motion, including reduced motion turned on while the walkthrough runs, it says so in its caption and stops saying it is checking when the sample cannot be checked, "Open the app" reaches the app in one click, and axe-core in light and dark at 1440 and 390 pixels wide), then, in the app, the planted findings from real rendered pixels, keyboard-only use (including that focus stays put when a file cannot be read), that a file the browser cannot read from the device is named with what to do, that each finding's number is read out, axe-core in light and dark colour schemes, the 390 pixel layout, that every finding says how to fix it and the download carries the same advice, the text version download and its axe-core result, that a file dropped during a check is named rather than lost, that no request goes to another origin, and that the page works offline after the first load.
 
 `pnpm samples` rewrites the two sample decks in `public/samples/` from `scripts/lib/decks.ts`; a test fails if the committed files differ from what the generator writes.
 `scripts/make-chromium-fixture.ts` writes `tests/fixtures/chromium-slides.pdf`, a tagged PDF printed by Chromium from made-up HTML slides, so the extractor is also tested against a real PDF producer with embedded subset fonts.
@@ -82,7 +82,7 @@ It checks the landing page (its hero runs the app on the sample deck and shows t
 Standard PDF fonts are rendered from the fonts shipped with pdf.js rather than system fonts, so the pixels measured are the same on every machine.
 
 The page follows what it checks: native controls with labels, a skip link, visible focus, a polite status line for progress, focus moved to the results when they are ready, light and dark colour schemes with text at 7:1 or more (WCAG AAA, checked by a unit test), one accent colour that always comes with a second cue (a box, a tag with words, a bar with a mark), no motion in the app, and a single-column layout at phone width.
-The landing page has one moving part, a replay of the check of the sample deck that ran when the page opened, with a "Pause the walkthrough" control; under reduced motion it is a still.
+The landing page has one moving part, a replay of the check of the sample deck that ran when the page opened, with a "Pause the walkthrough" control; under reduced motion it is a still, and turning reduced motion on with the page open stops the replay on its result.
 The accent is pink `#ff74ae`, adjusted from `#ff5fa2` so that dark text on it reaches 7.33:1; text in the accent's tone is deep rose `#8a1159` in the light scheme and `#ff8fc0` in the dark one, and the marks drawn on the slide pictures are `#8a1159` with white text (9.11:1).
 It is set in DM Sans for text, Space Grotesk for headings and JetBrains Mono for measured values, all served from the site itself.
 It has been checked with axe-core and keyboard-only use in headless Chromium. It has not been tried with a real screen reader yet.
@@ -97,7 +97,7 @@ The service worker saves all of it, with the pages' own typefaces, pdf.js's font
 
 Working prototype, built in one session.
 It was built by AI coding agents directed by the author, Kesh, and all of it was created inside the event's submission window, with no pre-existing code; the app itself uses no AI model.
-Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 123 tests in 13 files and `pnpm e2e` runs 28 browser checks, all passing.
+Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 123 tests in 13 files and `pnpm e2e` runs 29 browser checks, all passing.
 Not yet tried on real lecture decks exported from PowerPoint, Keynote or Google Slides; the samples are synthetic and the third test file is printed by Chromium.
 
 ## What still needs work

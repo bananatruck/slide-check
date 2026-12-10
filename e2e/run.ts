@@ -142,6 +142,22 @@ try {
     return 'still result, no control'
   })
 
+  await test('landing page: turning on reduced motion while the walkthrough runs stops it on the result, with no walkthrough control', async () => {
+    const landing = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    await landing.goto(root)
+    await landing.getByRole('button', { name: 'Pause the walkthrough' }).waitFor({ timeout: 60_000 })
+    // As when a visitor turns on "reduce motion" in their system settings with the page open.
+    await landing.emulateMedia({ reducedMotion: 'reduce' })
+    // Longer than the 8 s the replay holds a result before it starts again.
+    await landing.waitForTimeout(9_500)
+    const state = await landing.locator('#demo-result').getAttribute('data-state')
+    const toggleHidden = await landing.locator('#demo-toggle').isHidden()
+    await landing.close()
+    assert(state === 'result', `the walkthrough went on to ${String(state)}`)
+    assert(toggleHidden, 'the walkthrough control still shows')
+    return 'stopped on the result'
+  })
+
   await test('landing page: when the sample cannot be checked, the page says so where a screen reader reads it, and stops saying it is checking', async () => {
     const landing = await browser.newPage({ viewport: { width: 1440, height: 900 } })
     await landing.route('**/samples/water-cycle-with-problems.pdf', (route) => route.fulfill({ status: 404, body: '' }))

@@ -21,7 +21,8 @@ const $ = (id: string): HTMLElement => {
   return el
 }
 
-const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+// Read live, not once: a visitor can turn on reduced motion in their system settings with the page open.
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 const status = $('demo-status')
 const result = $('demo-result')
 const press = $('demo-press')
@@ -145,13 +146,18 @@ let paused = false
 let onScreen = true
 const active = (): boolean => !paused && onScreen && document.visibilityState === 'visible'
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-/** Waits ms of time during which the walkthrough is running; paused time does not count. */
-async function hold(ms: number): Promise<void> {
+/**
+ * Waits ms of time during which the walkthrough is running; paused time does not count. False as
+ * soon as reduced motion is turned on, which ends the walkthrough.
+ */
+async function hold(ms: number): Promise<boolean> {
   let left = ms
   while (left > 0 || !active()) {
+    if (reduceMotion.matches) return false
     await sleep(100)
     if (active()) left -= 100
   }
+  return !reduceMotion.matches
 }
 
 async function walkthrough(): Promise<void> {
@@ -168,20 +174,24 @@ async function walkthrough(): Promise<void> {
   fillPage(checked)
   showResult(checked)
   // Under reduced motion the result is a still: nothing moves, and there is nothing to pause.
-  if (reduceMotion) return
+  if (reduceMotion.matches) return
   toggle.hidden = false
-  for (;;) {
-    await hold(8000)
+  replay: for (;;) {
+    if (!(await hold(8000))) break
     showIdle()
-    await hold(1400)
+    if (!(await hold(1400))) break
     press.classList.add('pressed')
     status.dataset.state = 'busy'
     for (const message of checked.messages.slice(0, -1)) {
       status.textContent = message
-      await hold(500)
+      if (!(await hold(500))) break replay
     }
     showResult(checked)
   }
+  // Reduced motion was turned on during the walkthrough: it ends on the result, the same still a
+  // visitor who had it on from the start sees.
+  toggle.hidden = true
+  showResult(checked)
 }
 
 toggle.addEventListener('click', () => {
