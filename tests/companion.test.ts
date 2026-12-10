@@ -34,11 +34,14 @@ describe('companion reading order', () => {
     // Read bottom to top, the worst case for the rule; one line per 0.2 pt, as in a dense table or a scanned text layer.
     const n = 3000
     const lines = Array.from({ length: n }, (_, i) => line(i, `Row ${String(n - 1 - i)}`, { x0: 60, y0: (n - 1 - i) * 0.2, x1: 600, y1: (n - 1 - i) * 0.2 + 0.15 }))
-    const started = performance.now()
+    // CPU time used by this process, not time on the clock: on a busy machine the clock runs on while
+    // the test waits for a processor, which failed this test at 5.2 s with nothing wrong in the code.
+    const started = process.cpuUsage()
     const ordered = companionOrder(lines)
-    const elapsed = performance.now() - started
+    const used = process.cpuUsage(started)
+    const elapsed = (used.user + used.system) / 1000
     expect(ordered.map((l) => l.text)).toEqual(Array.from({ length: n }, (_, i) => `Row ${String(i)}`))
-    // The cubic version took about a minute here; the limit leaves room for a slow, shared CI machine.
+    // The cubic version took about a minute here; the limit leaves room for a slow CI machine.
     expect(elapsed).toBeLessThan(5000)
   })
 
