@@ -4,7 +4,7 @@ Project name: Slide Check
 
 Tagline: Drop in a lecture slide PDF and see, slide by slide, what a student with low vision or a screen reader cannot read, measured, never guessed.
 
-Video: https://youtu.be/GU-5YdsfdvA (recorded on 2026-12-01, before the how-to-fix advice and the author section were added; a new recording is made and will replace it)
+Video: https://youtu.be/8igTw_ZXxQs (1:16, narrated, English captions burned in, uploaded unlisted on 2026-12-10; it replaced the recording of 2026-12-01 at https://youtu.be/GU-5YdsfdvA)
 
 Try it out:
 
@@ -110,3 +110,4 @@ The sample decks are synthetic: a script in the repository writes them, and ever
 Slide Check is MIT licensed.
 It is built on pdf.js by Mozilla (Apache-2.0), which also ships the standard fonts, character maps, colour profile and image decoders the site serves, each under its own licence; the README lists every part with its licence, and the licence files are copied into the built site.
 Vite, Vitest, TypeScript, ESLint, Playwright and axe-core are used only to build and test it.
+The demo video's narration is a synthetic voice made with ElevenLabs text to speech; nobody recorded it.
