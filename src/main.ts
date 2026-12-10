@@ -6,7 +6,7 @@ import { analyse, checkDeck, type AnalysedDeck, type CheckedSlide } from './anal
 import { CHECK_NAMES, CHECK_ORDER, DEFAULT_SETTINGS, type CheckId, type Settings } from './checks.ts'
 import { buildCompanion, companionHtml, companionText, type AuthorFixes } from './companion.ts'
 import { deckBarriers } from './deck.ts'
-import { describeError, tooLarge } from './errors.ts'
+import { describeError, tooLarge, unreadableFile } from './errors.ts'
 import { BADGE_FONT } from './render.ts'
 import { h, plural, renderFinding } from './view.ts'
 
@@ -234,7 +234,15 @@ async function readFile(file: File): Promise<void> {
     say('error', refusal)
     return
   }
-  await run(new Uint8Array(await file.arrayBuffer()), file.name)
+  let data: Uint8Array
+  try {
+    data = new Uint8Array(await file.arrayBuffer())
+  } catch {
+    // Otherwise the rejection goes unhandled and the status line keeps whatever it said before.
+    say('error', unreadableFile(file.name))
+    return
+  }
+  await run(data, file.name)
 }
 
 fileInput.addEventListener('change', () => {

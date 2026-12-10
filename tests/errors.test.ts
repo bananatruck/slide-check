@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeError, MAX_FILE_BYTES, NoPagesError, tooLarge } from '../src/errors.ts'
+import { describeError, MAX_FILE_BYTES, NoPagesError, tooLarge, unreadableFile } from '../src/errors.ts'
 import { extractDeck } from '../src/extract.ts'
 import { openPdf } from './helpers/node-pdf.ts'
 
@@ -22,6 +22,10 @@ describe('messages for files that cannot be checked', () => {
     expect(describeError(new NoPagesError())).toBe('This PDF has no pages, so there is nothing to check. Export the slides to PDF again.')
     expect(describeError(named('PasswordException'))).toMatch(/^This PDF is protected by a password/)
     expect(describeError(named('InvalidPDFException', 'The PDF file is empty, i.e. its size is zero bytes.'))).toMatch(/^This file could not be read as a PDF/)
+  })
+
+  it('names a file the browser could not read and says to choose it again', () => {
+    expect(unreadableFile('week 3.pdf')).toBe('week 3.pdf could not be read from this device. It may have been moved, renamed or changed after it was chosen, or the browser may not be allowed to read it. Choose the file again.')
   })
 
   it('passes on the reason for anything else', () => {

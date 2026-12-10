@@ -361,6 +361,34 @@ try {
     return focused
   })
 
+  await test('a chosen file the browser cannot read, such as one moved since it was chosen, gets a message saying so', async () => {
+    const uncaught: string[] = []
+    const onError = (error: Error): void => {
+      uncaught.push(error.message)
+    }
+    page.on('pageerror', onError)
+    // The browser rejects the read with NotReadableError when the file changed or vanished on disk.
+    // The override sits on File.prototype, over Blob's own method, and removes itself after one read.
+    await page.evaluate(() => {
+      Object.defineProperty(File.prototype, 'arrayBuffer', {
+        configurable: true,
+        value: () => {
+          Reflect.deleteProperty(File.prototype, 'arrayBuffer')
+          return Promise.reject(new DOMException('The requested file could not be read.', 'NotReadableError'))
+        },
+      })
+    })
+    await page.locator('#file-input').setInputFiles({ name: 'moved.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') })
+    const status = await page
+      .waitForFunction(() => document.getElementById('status')?.textContent.startsWith('moved.pdf could not be read') === true, undefined, { timeout: 10_000 })
+      .then(() => page.getByRole('status').textContent())
+      .catch(() => page.getByRole('status').textContent().then((text) => `status stayed "${text ?? ''}"`))
+    page.off('pageerror', onError)
+    assert(status?.startsWith('moved.pdf could not be read') === true, status ?? '')
+    assert(uncaught.length === 0, `uncaught: ${uncaught.join(' / ')}`)
+    return status
+  })
+
   await test('nothing is fetched from another origin', () => {
     assert(foreign.length === 0, foreign.join(', '))
     return Promise.resolve('0 requests')

@@ -17,6 +17,14 @@ export function describeError(error: unknown): string {
 }
 
 /**
+ * A message for a chosen or dropped file the browser could not read into memory, as when it was
+ * moved, renamed or changed on disk after it was chosen. The file never reached pdf.js.
+ */
+export function unreadableFile(fileName: string): string {
+  return `${fileName} could not be read from this device. It may have been moved, renamed or changed after it was chosen, or the browser may not be allowed to read it. Choose the file again.`
+}
+
+/**
  * Largest file checked. pdf.js needs the whole file in memory, and the page holds a copy while it
  * reads it, so a file much larger than this can stall or crash a tab, especially on a phone.
  */
