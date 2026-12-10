@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { Finding } from '../src/checks.ts'
 import { buildCompanion, companionHtml, companionOrder, companionSlide, companionText, downloadBase, type AuthorFixes, type Companion } from '../src/companion.ts'
 import type { Rect } from '../src/contrast.ts'
-import type { SlideFacts, TextLine } from '../src/extract.ts'
+import type { DeckFacts, SlideFacts, TextLine } from '../src/extract.ts'
 import { analyseFile, samplePath } from './helpers/node-pdf.ts'
 
 function line(streamIndex: number, text: string, box: Rect, extra: Partial<TextLine> = {}): TextLine {
@@ -235,5 +235,24 @@ describe('the file name of the text version download', () => {
     expect(downloadBase('.hidden.pdf')).toBe('hidden')
     expect(downloadBase('???.pdf')).toBe('slides')
     expect(downloadBase('.pdf')).toBe('slides')
+  })
+})
+
+describe('the language of the text version', () => {
+  const deck = (language: string | null): DeckFacts => ({ pageCount: 1, title: 'Deck', language, marked: true })
+
+  it('writes the language the file declares as a standard language tag, which is what a screen reader reads to pick its voice', () => {
+    expect(buildCompanion(deck('en-US'), [], 'd.pdf').language).toBe('en-US')
+    expect(buildCompanion(deck('fr'), [], 'd.pdf').language).toBe('fr')
+    expect(buildCompanion(deck('EN-gb'), [], 'd.pdf').language).toBe('en-GB')
+    // The underscore form some software uses for locales is not a language tag; its hyphen form is.
+    expect(buildCompanion(deck('pt_BR'), [], 'd.pdf').language).toBe('pt-BR')
+  })
+
+  it('writes "und" for a value that is not a language tag, rather than a lang attribute a screen reader cannot use', () => {
+    expect(buildCompanion(deck('English'), [], 'd.pdf').language).toBe('und')
+    expect(buildCompanion(deck('en US'), [], 'd.pdf').language).toBe('und')
+    expect(buildCompanion(deck('x-default'), [], 'd.pdf').language).toBe('und')
+    expect(buildCompanion(deck(null), [], 'd.pdf').language).toBe('und')
   })
 })

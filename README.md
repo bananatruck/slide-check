@@ -97,7 +97,7 @@ The service worker saves all of it, with the pages' own typefaces, pdf.js's font
 
 Working prototype, built in one session.
 It was built by AI coding agents directed by the author, Kesh, and all of it was created inside the event's submission window, with no pre-existing code; the app itself uses no AI model.
-Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 128 tests in 13 files and `pnpm e2e` runs 31 browser checks, all passing.
+Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 130 tests in 13 files and `pnpm e2e` runs 31 browser checks, all passing.
 Not yet tried on real lecture decks exported from PowerPoint, Keynote or Google Slides; the samples are synthetic and the third test file is printed by Chromium.
 
 ## What still needs work

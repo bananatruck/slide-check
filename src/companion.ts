@@ -117,10 +117,27 @@ export function companionSlide(facts: SlideFacts): CompanionSlide {
   return { number: facts.pageNumber, title: titleLine?.text ?? null, blocks: merged, reordered }
 }
 
+/**
+ * The deck's language as a BCP 47 tag for the text version's lang attribute, or "und" (undetermined)
+ * when the file declares none or something that is not one, such as "English". A screen reader picks
+ * its voice from this attribute and cannot use a value that is not a tag. The underscore form some
+ * software writes for locales ("pt_BR") is read as its hyphen form.
+ */
+export function languageTag(language: string | null): string {
+  if (language === null) return 'und'
+  try {
+    const [tag] = Intl.getCanonicalLocales(language.replace(/_/g, '-'))
+    // A language subtag of two or three letters (ISO 639); longer ones are reserved or unused.
+    return tag !== undefined && /^[a-z]{2,3}(-|$)/.test(tag) ? tag : 'und'
+  } catch {
+    return 'und'
+  }
+}
+
 export function buildCompanion(deck: DeckFacts, slides: readonly SlideFacts[], fileName: string): Companion {
   return {
     title: deck.title ?? fileName.replace(/\.pdf$/i, ''),
-    language: deck.language ?? 'und',
+    language: languageTag(deck.language),
     slides: slides.map(companionSlide),
   }
 }
