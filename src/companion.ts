@@ -125,6 +125,19 @@ export function buildCompanion(deck: DeckFacts, slides: readonly SlideFacts[], f
   }
 }
 
+/**
+ * The start of a download's file name, taken from the deck's file name: letters, combining marks and
+ * digits of any script are kept, so "Física 1.pdf" does not become "F-sica-1", and each run of
+ * anything else is one hyphen. No leading dot, which would hide the file on some systems.
+ */
+export function downloadBase(fileName: string): string {
+  const base = fileName
+    .replace(/\.pdf$/i, '')
+    .replace(/[^\p{L}\p{M}\p{N}._-]+/gu, '-')
+    .replace(/^[-.]+|[-.]+$/g, '')
+  return base === '' ? 'slides' : base
+}
+
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c)
 }

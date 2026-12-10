@@ -4,7 +4,7 @@ import './theme.css'
 import './style.css'
 import { analyse, checkDeck, type AnalysedDeck, type CheckedSlide } from './analyse.ts'
 import { CHECK_NAMES, CHECK_ORDER, minSizeSetting, type CheckId, type Settings } from './checks.ts'
-import { buildCompanion, companionHtml, companionText, type AuthorFixes } from './companion.ts'
+import { buildCompanion, companionHtml, companionText, downloadBase, type AuthorFixes } from './companion.ts'
 import { deckBarriers } from './deck.ts'
 import { describeError, tooLarge, unreadableFile } from './errors.ts'
 import { BADGE_FONT } from './render.ts'
@@ -208,7 +208,7 @@ function companionFor(): { base: string; html: string; text: string } | null {
   if (current === null) return null
   const companion = buildCompanion(current.deck, current.slides.map((s) => s.facts), current.fileName)
   const fixes = shownFixes ?? { deck: [], slides: [] }
-  const base = current.fileName.replace(/\.pdf$/i, '').replace(/[^\w.-]+/g, '-') || 'slides'
+  const base = downloadBase(current.fileName)
   return { base, html: companionHtml(companion, current.fileName, fixes), text: companionText(companion, current.fileName, fixes) }
 }
 

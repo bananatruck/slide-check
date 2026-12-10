@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Finding } from '../src/checks.ts'
-import { buildCompanion, companionHtml, companionOrder, companionSlide, companionText, type AuthorFixes, type Companion } from '../src/companion.ts'
+import { buildCompanion, companionHtml, companionOrder, companionSlide, companionText, downloadBase, type AuthorFixes, type Companion } from '../src/companion.ts'
 import type { Rect } from '../src/contrast.ts'
 import type { SlideFacts, TextLine } from '../src/extract.ts'
 import { analyseFile, samplePath } from './helpers/node-pdf.ts'
@@ -210,5 +210,27 @@ describe('the author section of the text version', () => {
   it('says so when nothing was found, and leaves the section out when no results are given', () => {
     expect(companionText(companion, 'deck.pdf', { deck: [], slides: [{ number: 1, findings: [] }] })).toContain('For the author: barriers found and how to fix them\n\nThese checks found no barriers in this deck.\n')
     expect(companionText(companion, 'deck.pdf')).not.toContain('For the author')
+  })
+})
+
+describe('the file name of the text version download', () => {
+  it('keeps the deck name, with each run of spaces and punctuation as one hyphen', () => {
+    expect(downloadBase('water-cycle-with-problems.pdf')).toBe('water-cycle-with-problems')
+    expect(downloadBase('Week 3: Earth Science (v2).PDF')).toBe('Week-3-Earth-Science-v2')
+  })
+
+  it('keeps letters and digits of any script, so a deck named in Spanish, Chinese or Arabic keeps its name', () => {
+    expect(downloadBase('Física 1.pdf')).toBe('Física-1')
+    // As macOS can give it: the accent a separate combining mark after the letter.
+    expect(downloadBase('Fi\u0301sica.pdf')).toBe('Fi\u0301sica')
+    expect(downloadBase('第三周 水循环.pdf')).toBe('第三周-水循环')
+    expect(downloadBase('الدورة المائية.pdf')).toBe('الدورة-المائية')
+  })
+
+  it('never starts or ends with a hyphen or a dot, and falls back to "slides" when nothing is left', () => {
+    expect(downloadBase('(draft) slides.pdf')).toBe('draft-slides')
+    expect(downloadBase('.hidden.pdf')).toBe('hidden')
+    expect(downloadBase('???.pdf')).toBe('slides')
+    expect(downloadBase('.pdf')).toBe('slides')
   })
 })
