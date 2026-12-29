@@ -10,10 +10,10 @@ The PDF never leaves the browser tab: there is no server, no upload, no account 
 After the first visit the landing page, the app and both sample decks work with no network at all.
 A deck of your own whose fonts need a character map (CMap, used mostly by Chinese, Japanese and Korean fonts) that no earlier deck needed while online may not open offline; character maps are saved the first time they are used, not up front, to keep the first visit small.
 
-- Live site: https://bananatruck.github.io/slide-check/ (published by the Pages workflow in this repository). The site opens on a landing page whose hero runs the app on the sample deck with problems in your tab; the app itself is at https://bananatruck.github.io/slide-check/app/, one press of "Open the app" away.
+- Live site: https://bananatruck.github.io/slide-check/ (published by the Pages workflow in this repository). The site opens on a landing page whose hero runs the app on the sample deck with problems in your tab; the app itself is at https://bananatruck.github.io/slide-check/app/, and the privacy page is at https://bananatruck.github.io/slide-check/privacy/.
 - Two made-up sample decks are built in, so it can be tried without a file of your own.
 
-![The landing page: the headline "Find the slides your audience cannot read, before you present", and below it the app in a window on a painted pink panel, showing slide 1 of the made-up sample deck with its 2.07:1 contrast finding](docs/landing.png)
+![The landing page: the headline "Find the slides your audience cannot read, before class", and below it the live light-table stage showing slide 1 of the sample deck with its 2.07:1 contrast finding](docs/landing.png)
 
 ![Slide 1 of the sample deck with problems: a box around a light grey title with a tag reading 2.07:1, and a box around a footer with a tag reading 12 pt, each repeated at the head of the finding that explains it](docs/slide-1-findings.png)
 
@@ -83,21 +83,20 @@ Standard PDF fonts are rendered from the fonts shipped with pdf.js rather than s
 
 The page follows what it checks: native controls with labels, a skip link, visible focus, a polite status line for progress, focus moved to the results when they are ready, light and dark colour schemes with text at 7:1 or more (WCAG AAA, checked by a unit test), one accent colour that always comes with a second cue (a box, a tag with words, a bar with a mark), no motion in the app, and a single-column layout at phone width.
 The landing page has one moving part, a replay of the check of the sample deck that ran when the page opened, with a "Pause the walkthrough" control; under reduced motion it is a still, and turning reduced motion on with the page open stops the replay on its result.
-The accent is pink `#ff74ae`, adjusted from `#ff5fa2` so that dark text on it reaches 7.33:1; text in the accent's tone is deep rose `#8a1159` in the light scheme and `#ff8fc0` in the dark one, and the marks drawn on the slide pictures are `#8a1159` with white text (9.11:1).
-It is set in DM Sans for text, Space Grotesk for headings and JetBrains Mono for measured values, all served from the site itself.
+The accent is calibrated optical teal `#085263` in the light scheme (`#ffffff` text on it reaches 8.76:1) and `#6ad1e6` in the dark scheme (`#0b1214` text on it reaches 10.69:1). Accent ink is `#064756` in light and `#80d9eb` in dark, and the marks drawn on the slide pictures are `#064756` with white text (10.28:1).
+It is set in DM Sans for UI, headings, and body text and JetBrains Mono for measured values, all served from the site itself.
 It has been checked with axe-core and keyboard-only use in headless Chromium. It has not been tried with a real screen reader yet.
 
 ## Size, for slow connections and old phones
 
 Measured with `pnpm build && pnpm size`:
-at the time of writing, the script both pages share is 475.4 kB (143.5 kB gzipped), the app's own script 6.7 kB (2.8 kB gzipped) and the landing page's 4.5 kB (2.1 kB gzipped), the shared style sheet 10.6 kB (3.1 kB gzipped) and the landing page's 11.6 kB (3.1 kB gzipped), the four font files 63.7 kB, the pdf.js worker is 1271.9 kB (379.2 kB gzipped), and the first visit saves 43 files, 3135.4 kB, for offline use (1326.1 kB if every file is sent gzipped).
-The service worker saves all of it, with the pages' own typefaces, pdf.js's fonts and decoders and both sample decks, during the first visit; character maps are left out until a deck needs them.
+at the time of writing, the shared analysis script is 475.4 kB (143.2 kB gzipped), the app script is 7.3 kB (3.0 kB gzipped), the landing script is 5.4 kB (2.4 kB gzipped), the privacy script is 0.5 kB (0.3 kB gzipped), the shared theme and view style sheets are 3.5 kB and 7.4 kB (1.4 kB and 2.0 kB gzipped), the landing style sheet is 10.2 kB (2.6 kB gzipped), the summits footer style sheet is 92.1 kB (66.8 kB gzipped), the three bundled font files are 50.4 kB, the pdf.js worker is 1271.9 kB (378.4 kB gzipped), and the first visit saves 46 files, 3226.4 kB, for offline use (1376.4 kB if every file is sent gzipped).
+The service worker saves all of it, with the pages' own typefaces, pdf.js's fonts and decoders, and both sample decks, during the first visit; character maps are left out until a deck needs them, and crawler/social files (`robots.txt`, `sitemap.xml`, `og-image.png`) are skipped.
 
 ## Status
 
-Working prototype, built in one session.
-It was built by AI coding agents directed by the author, Kesh, and all of it was created inside the event's submission window, with no pre-existing code; the app itself uses no AI model.
-Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 130 tests in 13 files and `pnpm e2e` runs 32 browser checks, all passing.
+Working browser app; the app itself uses no AI model and runs locally on pdf.js.
+Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 130 tests in 13 files and `pnpm e2e` runs 35 browser checks, all passing.
 Not yet tried on real lecture decks exported from PowerPoint, Keynote or Google Slides; the samples are synthetic and the third test file is printed by Chromium.
 
 ## What still needs work
@@ -118,7 +117,6 @@ Shipped in the site:
 | Part | Licence |
 |---|---|
 | [pdf.js](https://github.com/mozilla/pdf.js) (`pdfjs-dist` 6.5.438) | Apache-2.0 |
-| Space Grotesk 500, Latin (`@fontsource/space-grotesk` 5.3.0) | SIL Open Font License 1.1, `assets/LICENSE-space-grotesk.txt` |
 | DM Sans 400 and 700, Latin (`@fontsource/dm-sans` 5.3.0) | SIL Open Font License 1.1, `assets/LICENSE-dm-sans.txt` |
 | JetBrains Mono 600, Latin (`@fontsource/jetbrains-mono` 5.3.0) | SIL Open Font License 1.1, `assets/LICENSE-jetbrains-mono.txt` |
 | Liberation Sans fonts, shipped with pdf.js | Liberation font licence (GPLv2 with font exception), `pdfjs/standard_fonts/LICENSE_LIBERATION` |
