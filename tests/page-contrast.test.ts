@@ -34,7 +34,7 @@ function ratio(theme: Map<string, string>, a: string, b: string): number {
 const TEXT_PAIRS = [
   ['text', 'bg'], ['muted', 'bg'], ['text', 'surface'], ['muted', 'surface'], ['text', 'wash'], ['muted', 'wash'],
   ['accent-ink', 'bg'], ['accent-ink', 'surface'], ['accent-ink', 'wash'], ['bg', 'accent-ink'],
-  ['on-accent', 'accent'], ['bg', 'text'], ['#ffffff', '#8a1159'], ['#8a1159', '#ffffff'],
+  ['on-accent', 'accent'], ['bg', 'text'], ['#ffffff', '#064756'], ['#064756', '#ffffff'],
 ] as const
 // Control borders, the status bars and the focus outline need 3:1 against what they sit on.
 const UI_PAIRS = [
@@ -45,7 +45,7 @@ const UI_PAIRS = [
 describe('the page meets the contrast rules it checks', () => {
   it('reads both colour schemes from the style sheet', () => {
     expect(light.size).toBeGreaterThanOrEqual(7)
-    expect(dark.get('bg')).toBe('#0e0d0c')
+    expect(dark.get('bg')).toBe('#0b1214')
   })
 
   for (const [name, theme] of [['light', light], ['dark', dark]] as const) {

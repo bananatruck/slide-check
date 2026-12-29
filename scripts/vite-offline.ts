@@ -14,7 +14,8 @@ export function pdfjsAssets(): [string, string][] {
   for (const dir of ['standard_fonts', 'iccs', 'cmaps', 'wasm']) {
     for (const name of readdirSync(join(PDFJS, dir)).sort()) {
       // The JavaScript evaluator and the no-WebAssembly fallbacks are never used here.
-      if (dir === 'wasm' && (name.includes('quickjs') || name.includes('nowasm'))) continue
+      const lower = name.toLowerCase()
+      if (dir === 'wasm' && (lower.includes('quickjs') || lower.includes('nowasm'))) continue
       out.push([`pdfjs/${dir}/${name}`, join(PDFJS, dir, name)])
     }
   }
@@ -122,7 +123,7 @@ export function offline(): Plugin {
         hash.update(path).update(source)
       }
       // The page's typefaces are shipped under the SIL Open Font License, which travels with the font files.
-      for (const font of ['space-grotesk', 'dm-sans', 'jetbrains-mono']) {
+      for (const font of ['dm-sans', 'jetbrains-mono']) {
         this.emitFile({ type: 'asset', fileName: `assets/LICENSE-${font}.txt`, source: readFileSync(join(import.meta.dirname, '..', 'node_modules', '@fontsource', font, 'LICENSE')) })
       }
       const precache = new Set<string>([base])
@@ -132,7 +133,10 @@ export function offline(): Plugin {
         precache.add(`${base}${fileName}`)
       }
       for (const [path] of pdfjsAssets()) if (!path.startsWith('pdfjs/cmaps/')) precache.add(`${base}${path}`)
+      // Crawler and social preview files are not needed to run the app offline.
+      const skipOffline = new Set(['robots.txt', 'sitemap.xml', 'og-image.png'])
       for (const file of listFiles(publicDir)) {
+        if (skipOffline.has(file)) continue
         precache.add(`${base}${file}`)
         hash.update(file).update(readFileSync(join(publicDir, file)))
       }

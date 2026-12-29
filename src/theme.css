@@ -1,19 +1,11 @@
 /*
-  The house tokens and type, shared by the landing page and the app. Warm neutrals, one pink accent.
-  Body text is at least 7:1 against what it sits on (WCAG AAA), checked by tests/page-contrast.test.ts.
-  Pink is never the only signal: it always comes with a box, a tag with words, a bar with a mark or a fill
-  with words on it.
+  Shared tokens and typography for the landing page, app, and privacy page.
+  Projection light-table neutrals with calibrated optical teal.
+  Every text/surface pair meets WCAG AAA (at least 7:1), verified by tests/page-contrast.test.ts.
+  Colour is never the sole cue: findings pair colour with numbered boxes, words, dashed tags, or shaped bars.
 */
 
-/* Optional: the page never reflows when a font arrives; the fonts are preloaded and saved for offline use. */
-@font-face {
-  font-family: 'Space Grotesk';
-  font-style: normal;
-  font-weight: 500;
-  font-display: optional;
-  src: url('@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff2') format('woff2');
-}
-
+/* Optional font display avoids layout shift; fonts are preloaded and saved for offline use. */
 @font-face {
   font-family: 'DM Sans';
   font-style: normal;
@@ -39,19 +31,22 @@
 }
 
 :root {
-  --bg: #efebe4;
-  --surface: #f7f5f0;
-  --subtle: #e5e0d7;
-  --text: #151413;
-  --muted: #45413c;
-  --line: #625d56;
-  --hair: #d9d3c8;
-  --accent: #ff74ae;
-  --on-accent: #151413;
-  --accent-ink: #8a1159;
-  --wash: #fbe3ee;
-  --display: 'Space Grotesk', 'DM Sans', system-ui, sans-serif;
+  --bg: #f3f6f6;
+  --surface: #ffffff;
+  --subtle: #e4ebeb;
+  --text: #0f191c;
+  --muted: #394a4f;
+  --line: #4f6369;
+  --hair: #cbd6d9;
+  --accent: #085263;
+  --on-accent: #ffffff;
+  --accent-ink: #064756;
+  --wash: #e3f1f4;
+  --display: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
   color-scheme: light dark;
   font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 112.5%;
@@ -62,17 +57,17 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0e0d0c;
-    --surface: #171614;
-    --subtle: #211f1c;
-    --text: #ede9e2;
-    --muted: #b8b1a6;
-    --line: #8a8379;
-    --hair: #2d2a26;
-    --accent: #ff74ae;
-    --on-accent: #0e0d0c;
-    --accent-ink: #ff8fc0;
-    --wash: #2a1420;
+    --bg: #0b1214;
+    --surface: #121c20;
+    --subtle: #1b282d;
+    --text: #edf4f5;
+    --muted: #a6bac0;
+    --line: #748c94;
+    --hair: #26383e;
+    --accent: #6ad1e6;
+    --on-accent: #0b1214;
+    --accent-ink: #80d9eb;
+    --wash: #0f272e;
   }
 }
 
@@ -82,14 +77,13 @@
   box-sizing: border-box;
 }
 
-/* A class that sets display must never show what the page has hidden. */
+/* A class that sets display must never reveal a hidden element. */
 [hidden] {
   display: none !important;
 }
 
 html {
-  /* Leaves room for the floating header when the page scrolls to an anchor or a focused heading. */
-  scroll-padding-top: 96px;
+  scroll-padding-top: 88px;
 }
 
 body {
@@ -124,7 +118,7 @@ a {
   left: 0.5rem;
   top: -5rem;
   padding: 0.75rem 1.25rem;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--text);
   color: var(--bg);
   font-weight: 700;
@@ -136,34 +130,32 @@ a {
 }
 
 .wrap {
-  max-width: 76rem;
+  max-width: 74rem;
   margin: 0 auto;
   padding: 0 1.25rem;
 }
 
-/* The floating header, shared by both pages. */
+/* Full-width grounded header bar shared across pages. */
 .topbar {
   position: sticky;
-  top: 12px;
+  top: 0;
   z-index: 20;
-  padding: 0 1.25rem;
-  margin-top: 12px;
+  border-bottom: 1px solid var(--hair);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .topbar-in {
   max-width: 74rem;
   margin: 0 auto;
-  min-height: 56px;
+  min-height: 60px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 6px 8px 6px 16px;
-  border: 1px solid var(--hair);
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  gap: 0.5rem 1.25rem;
+  padding: 8px 1.25rem;
 }
 
 .wordmark {
@@ -172,8 +164,8 @@ a {
   gap: 10px;
   margin: 0;
   font-family: var(--display);
-  font-weight: 500;
-  font-size: 1.15rem;
+  font-weight: 700;
+  font-size: 1.1rem;
   letter-spacing: -0.02em;
   line-height: 1;
   color: var(--text);
@@ -189,36 +181,21 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 14px;
-  border-radius: 999px;
-  font-size: 0.9rem;
+  padding: 4px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.88rem;
   line-height: 1.4;
 }
 
-.status-pill {
-  background: var(--surface);
-  border: 1px solid var(--hair);
-  color: var(--muted);
-}
-
-.status-pill .dot {
-  width: 8px;
-  height: 8px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--wash);
-}
-
-/* Filled and outlined actions. The fill always carries words, so it never signals by colour alone. */
+/* Primary and secondary actions. Solid fills carry text so colour is never the only cue. */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 0 24px;
-  border-radius: 999px;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: var(--radius-md);
   border: 2px solid transparent;
   font: inherit;
   font-weight: 700;
@@ -241,13 +218,14 @@ a {
 
 .btn.small {
   min-height: 44px;
-  padding: 0 20px;
+  padding: 0 18px;
+  font-size: 0.95rem;
 }
 
 .quiet {
   color: var(--muted);
   text-decoration: none;
-  padding: 10px 6px;
+  padding: 10px 4px;
 }
 
 .quiet:hover {

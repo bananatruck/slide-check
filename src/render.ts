@@ -142,8 +142,8 @@ export function layoutTags(requests: readonly (TagRequest | null)[], text: reado
 /** Height of a finding's tag in thumbnail pixels; its width grows with the number and the value. */
 export const BADGE_HEIGHT = 40
 export const BADGE_FONT = '600 24px "JetBrains Mono", ui-monospace, monospace'
-/** The deep rose of the page's accent, for marks on a slide (white on it is 9.11:1), and the paper the slide sits on. */
-const MARK = '#8a1159'
+/** Optical teal ink for marks on a slide (white on it is 10.28:1), and the paper the slide sits on. */
+const MARK = '#064756'
 const PAPER = '#ffffff'
 const PAD = 8
 
