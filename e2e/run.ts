@@ -558,6 +558,15 @@ try {
     return `${String(width)} px, 0 cookies, 0 web storage, no violations`
   })
 
+  await test('landing page: nothing scrolls sideways on a 360px phone', async () => {
+    const small = await browser.newPage({ viewport: { width: 360, height: 780 } })
+    await small.goto(root)
+    const width = await small.evaluate(() => document.documentElement.scrollWidth)
+    await small.close()
+    assert(width <= 360, `landing page is ${String(width)} pixels wide`)
+    return undefined
+  })
+
   await test('privacy page works offline after a first visit', async () => {
     const offlineContext = await browser.newContext({ viewport: { width: 1440, height: 900 } })
     const first = await offlineContext.newPage()

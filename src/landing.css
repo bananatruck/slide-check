@@ -793,6 +793,7 @@
 
 @media (max-width: 600px) {
   .hero {
+    column-gap: 0;
     padding-top: 32px;
   }
 

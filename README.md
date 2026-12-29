@@ -96,7 +96,7 @@ The service worker saves all of it, with the pages' own typefaces, pdf.js's font
 ## Status
 
 Working browser app; the app itself uses no AI model and runs locally on pdf.js.
-Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 130 tests in 13 files and `pnpm e2e` runs 35 browser checks, all passing.
+Test counts are in the latest CI run; at the time of writing, `pnpm test` runs 130 tests in 13 files and `pnpm e2e` runs 36 browser checks, all passing.
 Not yet tried on real lecture decks exported from PowerPoint, Keynote or Google Slides; the samples are synthetic and the third test file is printed by Chromium.
 
 ## What still needs work
