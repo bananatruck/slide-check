@@ -9,11 +9,12 @@ export default defineConfig({
     target: 'es2023',
     // The pdf.js worker is one large file by design.
     chunkSizeWarningLimit: 1600,
-    // Two pages: the landing page at the site's root, and the app at app/.
+    // Three pages: landing page at root, app at app/, and privacy page at privacy/.
     rolldownOptions: {
       input: {
         main: fileURLToPath(new URL('index.html', import.meta.url)),
         app: fileURLToPath(new URL('app/index.html', import.meta.url)),
+        privacy: fileURLToPath(new URL('privacy/index.html', import.meta.url)),
       },
     },
   },

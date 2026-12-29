@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Slide Check reads PDF decks locally in your browser tab with no uploads, no cookies, no analytics, and no third-party requests." />
+    <meta name="color-scheme" content="light dark" />
+    <title>Privacy: Slide Check</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23085263'/%3E%3Crect x='2.5' y='4' width='11' height='8' rx='1' fill='none' stroke='%23ffffff' stroke-width='1.6'/%3E%3C/svg%3E" />
+    <link rel="preload" href="/node_modules/@fontsource/dm-sans/files/dm-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/node_modules/@fontsource/dm-sans/files/dm-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin />
+  </head>
+  <body class="privacy-page">
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <header class="topbar">
+      <div class="topbar-in">
+        <a class="wordmark" href="../"><svg class="logo" width="24" height="24" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" rx="3" fill="#085263"/><rect x="2.5" y="4" width="11" height="8" rx="1" fill="none" stroke="#ffffff" stroke-width="1.6"/></svg>Slide Check</a>
+        <nav aria-label="Site navigation">
+          <ul class="anchors">
+            <li><a href="../">Overview</a></li>
+            <li><a href="https://github.com/bananatruck/slide-check">Source code</a></li>
+          </ul>
+        </nav>
+        <div class="topbar-end">
+          <a class="btn fill small" href="../app/">Open the app</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main" class="wrap privacy-main">
+      <div class="privacy-head">
+        <h1>Privacy</h1>
+        <p class="privacy-lede">Your PDF slide deck stays in this browser tab. Slide Check has no server, no accounts, no analytics, and no cookies.</p>
+      </div>
+
+      <section aria-labelledby="pdf-heading" class="policy-section">
+        <h2 id="pdf-heading">What happens to your PDF</h2>
+        <p>When you choose or drop a PDF, the browser reads the file into tab memory and passes it to pdf.js. Slide Check extracts text sizes, structure tags, and rendered slide pixels inside your browser tab.</p>
+        <p>Your file is never uploaded, never sent to an API, and never written to browser storage. When you open another file, reload the page, or close the tab, the data in memory is cleared.</p>
+        <p>Downloaded HTML and plain text companion files are created locally in your browser via a temporary Blob URL that is revoked after one second.</p>
+      </section>
+
+      <section aria-labelledby="storage-heading" class="policy-section">
+        <h2 id="storage-heading">What this site stores in your browser</h2>
+        <p>Slide Check sets no cookies and uses no localStorage, sessionStorage, or IndexedDB. Settings such as the minimum font size live in page memory only and reset when the tab reloads.</p>
+        <p>To let the site work offline after your first visit, a service worker (<code>sw.js</code>) saves static application files in your browser's Cache Storage.</p>
+        <table class="storage-table">
+          <caption>Browser storage used by Slide Check</caption>
+          <thead>
+            <tr>
+              <th scope="col">Storage type</th>
+              <th scope="col">Used</th>
+              <th scope="col">Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Cookies</th>
+              <td>No</td>
+              <td>Zero cookies are set. No cookie consent banner is needed.</td>
+            </tr>
+            <tr>
+              <th scope="row">localStorage / sessionStorage</th>
+              <td>No</td>
+              <td>Not used. Settings reset on page reload.</td>
+            </tr>
+            <tr>
+              <th scope="row">IndexedDB</th>
+              <td>No</td>
+              <td>Not used.</td>
+            </tr>
+            <tr>
+              <th scope="row">Cache Storage (service worker)</th>
+              <td>Yes</td>
+              <td>Stores the static HTML, CSS, JavaScript, bundled fonts (DM Sans and JetBrains Mono), pdf.js decoders, and the two sample decks under <code>slide-check-*</code>. Character maps (CMaps) are fetched from this same origin and cached only when a PDF needs them. User PDFs are never cached.</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section aria-labelledby="network-heading" class="policy-section">
+        <h2 id="network-heading">Network requests and hosting</h2>
+        <p>All scripts, fonts, styles, and pdf.js support files are served from this site's own origin. Slide Check makes zero requests to external CDNs, font hosts, or analytics providers. Automated browser checks fail if any request leaves this origin.</p>
+        <p>The static files are hosted on GitHub Pages (<code>bananatruck.github.io</code>). When your browser loads the site files, GitHub Pages may record standard HTTP server metadata such as your IP address, user agent, and the requested static asset path. Your slide decks never touch GitHub's servers.</p>
+      </section>
+
+      <section aria-labelledby="clear-heading" class="policy-section">
+        <h2 id="clear-heading">Removing saved offline files</h2>
+        <p>You can remove the offline service worker and cached static files at any time by clearing site data for <code>bananatruck.github.io</code> in your browser's privacy or site settings.</p>
+      </section>
+    </main>
+
+    <footer class="summits site-summits">
+      <div class="wrap summits-meta">
+        <p id="offline-status" class="foot-note">Checking whether this page is ready to work offline.</p>
+      </div>
+      <div class="summits-view">
+        <div class="summits-range" aria-hidden="true"></div>
+        <ul>
+          <li><a href="../app/">app</a></li>
+          <li><a href="../">home</a></li>
+          <li><a href="https://github.com/bananatruck/slide-check">github</a></li>
+          <li><span>2026</span></li>
+        </ul>
+      </div>
+    </footer>
+    <script type="module" src="/src/privacy.ts"></script>
+  </body>
+</html>

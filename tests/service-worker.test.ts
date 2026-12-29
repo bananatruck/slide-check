@@ -107,13 +107,17 @@ describe('the generated service worker', () => {
     expect(sw.timers).toEqual([4000])
   })
 
-  it('opens the app page from its own saved copy when offline, not the landing page at the root', async () => {
-    const sw = load('slide-check-a', {}, ['/slide-check/', '/slide-check/index.html', '/slide-check/app/index.html'])
+  it('opens the app and privacy pages from their own saved copies when offline, not the landing page at the root', async () => {
+    const sw = load('slide-check-a', {}, ['/slide-check/', '/slide-check/index.html', '/slide-check/app/index.html', '/slide-check/privacy/index.html'])
     await sw.fire('install')
     sw.setOnline(false)
     for (const path of ['/slide-check/app/', '/slide-check/app/index.html', '/slide-check/app']) {
       const page = { method: 'GET', mode: 'navigate', url: `https://example.test${path}` }
       expect(await sw.fire('fetch', { request: page })).toMatchObject({ body: 'fresh /slide-check/app/index.html' })
+    }
+    for (const path of ['/slide-check/privacy/', '/slide-check/privacy/index.html', '/slide-check/privacy']) {
+      const page = { method: 'GET', mode: 'navigate', url: `https://example.test${path}` }
+      expect(await sw.fire('fetch', { request: page })).toMatchObject({ body: 'fresh /slide-check/privacy/index.html' })
     }
     const root = { method: 'GET', mode: 'navigate', url: 'https://example.test/slide-check/' }
     expect(await sw.fire('fetch', { request: root })).toMatchObject({ body: 'fresh /slide-check/index.html' })
