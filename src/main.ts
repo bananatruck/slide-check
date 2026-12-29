@@ -295,11 +295,25 @@ onlyProblems.addEventListener('change', () => {
   say('done', onlyProblems.checked ? `Showing the ${plural(shown, 'slide')} with findings, of ${String(slides.length)}.` : `Showing all ${plural(slides.length, 'slide')}.`)
 })
 
+const dropZone = byId('drop-zone', HTMLDivElement)
+let dragDepth = 0
+
+document.addEventListener('dragenter', (event) => {
+  event.preventDefault()
+  dragDepth += 1
+  dropZone.classList.add('is-dragging')
+})
+document.addEventListener('dragleave', () => {
+  dragDepth = Math.max(0, dragDepth - 1)
+  if (dragDepth === 0) dropZone.classList.remove('is-dragging')
+})
 document.addEventListener('dragover', (event) => {
   event.preventDefault()
 })
 document.addEventListener('drop', (event) => {
   event.preventDefault()
+  dragDepth = 0
+  dropZone.classList.remove('is-dragging')
   const file = event.dataTransfer?.files[0]
   if (file !== undefined) void readFile(file)
 })
