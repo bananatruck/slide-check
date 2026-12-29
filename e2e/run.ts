@@ -522,6 +522,87 @@ try {
     assert(tag === '2.07:1', `offline hero tag ${tag}`)
     return `offline: hero ${tag}; app ${status}`
   })
+
+  await test('privacy page: renders in light 1440px and dark 390px with no axe-core violations, no foreign requests, and no cookies or web storage', async () => {
+    const privacyUrl = `${root}privacy/`
+    const lightCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    const lightPage = await lightCtx.newPage()
+    const errors: string[] = []
+    lightPage.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+    lightPage.on('request', (request) => {
+      if (!/^(data|blob):/.test(request.url()) && new URL(request.url()).origin !== server.origin) errors.push(`request to ${request.url()}`)
+    })
+    await lightPage.goto(privacyUrl)
+    const lightViolations = await axe(lightPage)
+    const storage = await lightPage.evaluate(() => ({
+      cookies: document.cookie,
+      local: window.localStorage.length,
+      session: window.sessionStorage.length,
+    }))
+    await lightCtx.close()
+
+    const darkCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
+    const darkPage = await darkCtx.newPage()
+    await darkPage.goto(privacyUrl)
+    const width = await darkPage.evaluate(() => document.documentElement.scrollWidth)
+    const darkViolations = await axe(darkPage)
+    await darkCtx.close()
+
+    assert(lightViolations.length === 0, `light: ${lightViolations.join(', ')}`)
+    assert(darkViolations.length === 0, `dark: ${darkViolations.join(', ')}`)
+    assert(width <= 390, `privacy page is ${String(width)} pixels wide`)
+    assert(errors.length === 0, errors.join(' / '))
+    assert(storage.cookies === '' && storage.local === 0 && storage.session === 0, JSON.stringify(storage))
+    return `${String(width)} px, 0 cookies, 0 web storage, no violations`
+  })
+
+  await test('privacy page works offline after a first visit', async () => {
+    const offlineContext = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    const first = await offlineContext.newPage()
+    await first.goto(`${root}privacy/`)
+    await first.getByText(/^Ready to work offline/).waitFor({ timeout: 30_000 })
+    await first.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 30_000 })
+    await offlineContext.setOffline(true)
+    await first.reload()
+    const heading = (await first.locator('main h1').textContent()) ?? ''
+    await offlineContext.close()
+    assert(heading === 'Privacy', heading)
+    return `offline: ${heading}`
+  })
+
+  await test('SEO metadata, JSON-LD, robots.txt, sitemap.xml, and OG image are served cleanly', async () => {
+    const checks: [string, string, boolean][] = [
+      [root, 'https://bananatruck.github.io/slide-check/', true],
+      [url, 'https://bananatruck.github.io/slide-check/app/', true],
+      [`${root}privacy/`, 'https://bananatruck.github.io/slide-check/privacy/', false],
+    ]
+    const seoPage = await browser.newPage()
+    for (const [pageUrl, expectedCanonical, expectJsonLd] of checks) {
+      await seoPage.goto(pageUrl)
+      const meta = await seoPage.evaluate(() => ({
+        canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? '',
+        ogTitle: document.querySelector('meta[property="og:title"]')?.getAttribute('content') ?? '',
+        ogImage: document.querySelector('meta[property="og:image"]')?.getAttribute('content') ?? '',
+        twitterCard: document.querySelector('meta[name="twitter:card"]')?.getAttribute('content') ?? '',
+        jsonLd: document.querySelector('script[type="application/ld+json"]')?.textContent ?? '',
+      }))
+      assert(meta.canonical === expectedCanonical, `${pageUrl} canonical: ${meta.canonical}`)
+      assert(meta.ogTitle.length > 0 && meta.ogImage.endsWith('/og-image.png'), `${pageUrl} OG tags missing`)
+      assert(meta.twitterCard === 'summary_large_image', `${pageUrl} twitter card: ${meta.twitterCard}`)
+      if (expectJsonLd) {
+        const parsed = JSON.parse(meta.jsonLd) as { '@type'?: string }
+        assert(parsed['@type'] === 'WebApplication', `${pageUrl} JSON-LD type: ${String(parsed['@type'])}`)
+      }
+    }
+    for (const path of ['robots.txt', 'sitemap.xml', 'og-image.png']) {
+      const response = await seoPage.request.get(`${root}${path}`)
+      assert(response.status() === 200, `${path} returned ${String(response.status())}`)
+    }
+    await seoPage.close()
+    return '3 pages verified; robots.txt, sitemap.xml, og-image.png returned 200'
+  })
 } finally {
   await browser.close()
   await server.close()
