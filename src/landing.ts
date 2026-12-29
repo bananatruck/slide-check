@@ -5,6 +5,7 @@
 
 import './theme.css'
 import './style.css'
+import './summits.css'
 import './landing.css'
 import { analyse, checkDeck, type AnalysedDeck, type CheckedSlide } from './analyse.ts'
 import { CHECK_NAMES, DEFAULT_SETTINGS, type Finding } from './checks.ts'
@@ -27,7 +28,7 @@ const status = $('demo-status')
 const result = $('demo-result')
 const press = $('demo-press')
 const toggle = $('demo-toggle') as HTMLButtonElement
-const panel = document.querySelector<HTMLElement>('.paint-panel')
+const panel = document.getElementById('demo')
 
 interface Checked {
   readonly analysed: AnalysedDeck
@@ -84,6 +85,13 @@ function showIdle(): void {
   press.classList.remove('pressed')
 }
 
+function lockResultHeight(): void {
+  if (result.dataset.state !== 'result') return
+  result.style.minHeight = ''
+  const height = Math.ceil(result.getBoundingClientRect().height)
+  if (height > 0) result.style.minHeight = `${String(height)}px`
+}
+
 function showResult(checked: Checked): void {
   const slide = checked.slides[0]
   if (slide === undefined) return
@@ -100,6 +108,8 @@ function showResult(checked: Checked): void {
       shown === null ? h('p', { class: 'clear' }, 'No barriers found by these checks.') : h('ol', { class: 'findings' }, renderFinding(shown.finding, shown.index)),
     ),
   )
+  // Keep the stage height stable during walkthrough replays without clipping at any zoom level.
+  requestAnimationFrame(lockResultHeight)
 }
 
 function showError(error: unknown): void {
@@ -197,8 +207,10 @@ async function walkthrough(): Promise<void> {
 toggle.addEventListener('click', () => {
   paused = !paused
   toggle.textContent = paused ? 'Play the walkthrough' : 'Pause the walkthrough'
+  toggle.setAttribute('aria-pressed', String(paused))
   toggle.classList.toggle('is-paused', paused)
 })
+window.addEventListener('resize', lockResultHeight, { passive: true })
 if (panel !== null) {
   new IntersectionObserver((entries) => {
     for (const e of entries) onScreen = e.isIntersecting
